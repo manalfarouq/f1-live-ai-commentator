@@ -9,9 +9,9 @@ router = APIRouter(prefix="/chat", tags=["Chat"])
 
 
 @router.post("")
-async def chat(body: ChatInput):
+def chat(body: ChatInput):
     """
-    Endpoint RAG existant — inchangé.
+    Répond à une question à partir du règlement F1.
     Input  : { "question": "string" }
     Output : { "question": "...", "answer": "..." }
     """
@@ -19,9 +19,9 @@ async def chat(body: ChatInput):
 
 
 @router.post("/stream")
-async def chat_stream(body: ChatInput):
+def chat_stream(body: ChatInput):
     """
-    Même RAG Gemini, réponse streamée en Server-Sent Events.
+    Même réponse, envoyée au fur et à mesure en Server-Sent Events.
     Input  : { "question": "string" }
     Output : text/event-stream
     """

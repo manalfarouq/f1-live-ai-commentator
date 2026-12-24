@@ -1,7 +1,6 @@
 # backend/app/services/rag/augment.py
 import json
-import math
-from typing import AsyncGenerator
+from collections.abc import Iterator
 
 from google import genai
 from app.core.config import settings
@@ -17,12 +16,21 @@ PERSONAS = {
 }
 
 
+def _contexte(question: str) -> str:
+    """Extraits du règlement ; sans eux, le commentaire continue au lieu d'échouer."""
+    try:
+        chunks = retriever(question)
+    except Exception as e:
+        print(f"[RAG] Règlement inaccessible : {e}")
+        chunks = []
+    return "\n\n".join(chunks) or "Aucun contexte disponible."
+
+
 # ─── Chat RAG — réponse complète (existant, inchangé) ────────────────────────
 
 def repondre_chat(question: str) -> dict:
     """Flow RAG simple : question → chunks PDF → Gemini → réponse."""
-    chunks   = retriever(question)
-    contexte = "\n\n".join(chunks) if chunks else "Aucun contexte disponible."
+    contexte = _contexte(question)
 
     prompt = f"""Tu es un expert en Formula 1.
 
@@ -56,7 +64,7 @@ Réponse :"""
 
 # ─── Chat RAG — streaming SSE (nouveau) ──────────────────────────────────────
 
-async def repondre_chat_stream(question: str) -> AsyncGenerator[str, None]:
+def repondre_chat_stream(question: str) -> Iterator[str]:
     """
     Même RAG que repondre_chat(), mais stream les tokens en SSE.
 
@@ -64,8 +72,7 @@ async def repondre_chat_stream(question: str) -> AsyncGenerator[str, None]:
         data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"..."}}
         data: [DONE]
     """
-    chunks   = retriever(question)
-    contexte = "\n\n".join(chunks) if chunks else "Aucun contexte disponible."
+    contexte = _contexte(question)
 
     prompt = f"""Tu es un expert en Formula 1.
 
@@ -119,8 +126,7 @@ Réponse :"""
 def generer_commentaire(race_data: dict, persona: str = "journaliste") -> dict:
     """Génère un commentaire de course selon le persona choisi."""
     question = f"{race_data.get('event', '')} {race_data.get('flag_type', '')} {race_data.get('tyre_type', '')}"
-    chunks   = retriever(question.strip() or "règle F1 course")
-    contexte = "\n\n".join(chunks) if chunks else "Aucun contexte disponible."
+    contexte = _contexte(question.strip() or "règle F1 course")
 
     prompt = f"""{PERSONAS.get(persona, PERSONAS['journaliste'])}
 
@@ -150,11 +156,3 @@ Commentaire :"""
 def generer_tous_personas(race_data: dict) -> dict:
     """Génère un commentaire pour chaque persona."""
     return {p: generer_commentaire(race_data, p) for p in PERSONAS}
-
-
-# ─── Quota / intervalle (inchangé) ────────────────────────────────────────────
-
-def configurer_intervalle(nb_frames: int) -> int:
-    """Calcule l'intervalle entre deux appels RAG pour éviter de spammer Gemini."""
-    QUOTA_PAR_SERVICE = 8
-    return max(5, math.ceil(nb_frames / QUOTA_PAR_SERVICE))
