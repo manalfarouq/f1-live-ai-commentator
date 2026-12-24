@@ -1,4 +1,4 @@
-from app.services.rag.retriever import construire_requete, EVENEMENTS
+from app.services.rag.retriever import EVENEMENTS, construire_requete
 
 
 def test_drapeau_jaune():

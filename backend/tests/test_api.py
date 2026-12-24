@@ -3,17 +3,20 @@ import json
 from importlib import import_module
 from types import SimpleNamespace
 
+import cv2
+import numpy as np
 import pytest
-from fastapi.testclient import TestClient
-
+from app.core.config import settings
 from app.services.rag import augment
 from app.services.timing import screenshot
+from fastapi.testclient import TestClient
 
 # app.routes expose le routeur sous le même nom que son module
 f1_data_router = import_module("app.routes.f1_data_router")
 
+IMAGE = cv2.imencode(".png", np.zeros((8, 8, 3), np.uint8))[1].tobytes()
 PILOTE = {
-    "Grid": 1, "Rain": 0, "Round": 1, "Season": 2025, "DriverID": "max",
+    "Grid": 1, "DriverID": "max",
     "ConstructorName": "Red Bull", "CircuitID": "monaco",
     "lap": 50, "total_laps": 58, "current_position": 1,
 }
@@ -37,7 +40,7 @@ def capture(monkeypatch):
     """Remplace EasyOCR et YOLO, trop lourds pour les tests."""
     monkeypatch.setattr(screenshot, "extract_text_from_image", lambda chemin: CLASSEMENT)
     monkeypatch.setattr(screenshot, "detect_row_indicators", lambda chemin: {2: "fastest_lap"})
-    return {"file": ("../../capture.png", b"image", "image/png")}
+    return {"file": ("../../capture.png", IMAGE, "image/png")}
 
 
 @pytest.fixture
@@ -70,8 +73,8 @@ def test_le_reglement_est_indexe_au_demarrage(monkeypatch):
 
 def test_model_info(client):
     info = client.get("/model-info").json()
-    assert info["model_loaded"] is True
-    assert info["nb_features"] == 43
+    assert info["model_version"] == "v6"
+    assert info["position"]["modele"]["mae"] < info["position"]["reference_position_actuelle"]["mae"]
 
 
 def test_extraction_enregistree_en_base(client, capture):
@@ -85,10 +88,72 @@ def test_extraction_enregistree_en_base(client, capture):
 
 
 def test_image_vers_prediction_et_commentaire(client, capture, monkeypatch):
-    monkeypatch.setattr(f1_data_router, "generate_commentary", lambda top3: "Quel départ !")
+    monkeypatch.setattr(f1_data_router, "generate_commentary", lambda top3, **kw: "Quel départ !")
     data = client.post("/f1-data/analyser-et-predire", files=capture).json()
     assert data["active_drivers"] == 3
     assert data["commentary"] == "Quel départ !"
+    assert [p["driver"] for p in data["top3"]] == ["VER", "NOR", "LEC"]
+
+
+def test_image_sans_numero_de_tour(client, capture, monkeypatch):
+    monkeypatch.setattr(screenshot, "extract_text_from_image", lambda chemin: CLASSEMENT[1:])
+    monkeypatch.setattr(f1_data_router, "generate_commentary", lambda top3, **kw: "")
+    assert client.post("/f1-data/extract?save_to_db=true", files=capture).status_code == 200
+    assert client.post("/f1-data/analyser-et-predire", files=capture).status_code == 200
+
+
+def test_image_sans_pilote(client, capture, monkeypatch):
+    monkeypatch.setattr(screenshot, "extract_text_from_image", lambda chemin: [])
+    assert client.post("/f1-data/analyser-et-predire", files=capture).status_code == 422
+
+
+def test_image_illisible_ou_trop_lourde(client, monkeypatch):
+    faux = {"file": ("a.png", b"pas une image", "image/png")}
+    assert client.post("/f1-data/extract", files=faux).status_code == 400
+    monkeypatch.setattr(settings, "MAX_IMAGE_MB", 0)
+    assert client.post("/f1-data/extract", files=faux).status_code == 413
+
+
+def test_video_trop_lourde(client, monkeypatch):
+    monkeypatch.setattr(settings, "MAX_VIDEO_MB", 0)
+    faux = {"file": ("a.mp4", b"video", "video/mp4")}
+    assert client.post("/video/analyze", files=faux).status_code == 413
+
+
+def test_video_illisible(client):
+    faux = {"file": ("a.mp4", b"pas une video", "video/mp4")}
+    job = client.post("/video/analyze", files=faux).json()["job_id"]
+    assert client.get(f"/video/status/{job}").json()["status"] == "erreur"
+
+
+def test_course_inconnue(client):
+    assert client.get("/f1-data/races/999999").status_code == 404
+
+
+def test_health(client):
+    assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_erreur_interne_sans_detail(monkeypatch):
+    prediction_router = import_module("app.routes.prediction_router")
+
+    def panne(data):
+        raise RuntimeError("mot de passe secret")
+
+    monkeypatch.setattr(prediction_router, "predict", panne)
+    with TestClient(import_module("app.main").app, raise_server_exceptions=False) as client:
+        reponse = client.post("/predict", json=PILOTE)
+    assert reponse.status_code == 500
+    assert "secret" not in reponse.text
+
+
+def test_top3(client, monkeypatch):
+    prediction_router = import_module("app.routes.prediction_router")
+    monkeypatch.setattr(prediction_router, "generate_commentary", lambda top3: "")
+    pilotes = [{**PILOTE, "DriverID": str(p), "Grid": p, "current_position": p} for p in (9, 1, 5, 2)]
+    top3 = client.post("/predict-top3", json=pilotes).json()["top3"]
+    assert [p["driver"] for p in top3] == ["1", "2", "5"]
+    assert client.post("/predict-top3", json=pilotes[:2]).status_code == 422
 
 
 def test_chat(client, gemini):
