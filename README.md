@@ -60,7 +60,7 @@
 - Suivi des arrêts aux stands et détection d'incidents
 
 ### 🤖 Machine Learning
-- Prédiction de position finale avec **MAE = 1.33** et **R² = 0.86**
+- Prédiction de position finale avec **MAE = 1.31** et **R² = 0.86**
 - Entraîné sur **26 saisons** de données F1 (1998–2023)
 - 3 modèles comparés : LightGBM ✅, XGBoost, Random Forest
 - **43 features** incluant rythme, position, stratégie pit-stop
@@ -264,11 +264,11 @@ poids = (1.0 + 2.0 × race_progress_pct) × bonus_top3
 
 | Modèle | MAE ↓ | RMSE ↓ | R² ↑ |
 |--------|-------|--------|------|
-| **LightGBM v5** ✅ | **1.33** | — | **0.86** |
+| **LightGBM v5** ✅ | **1.31** | — | **0.86** |
 | XGBoost | ~1.4 | — | ~0.84 |
 | Random Forest | ~1.6 | — | ~0.80 |
 
-> **MAE = 1.33** signifie que le modèle se trompe en moyenne de **1.33 place** sur la position finale.
+> **MAE = 1.31** signifie que le modèle se trompe en moyenne de **1.31 place** sur la position finale. Mesuré dans `notebooks/train_model1.ipynb` sur les courses de 2022 et après, pour les pilotes qui terminent la course.
 
 ### Hyperparamètre tuning
 
