@@ -1,81 +1,78 @@
-# backend/app/routes/video_router.py
+import logging
 import shutil
 import tempfile
 import uuid
+from collections import OrderedDict
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
 
+from app.core.config import settings
+from app.core.uploads import copier
 from app.services.video_service import RythmeCommentaires, analyser_frame, extraire_frames
 
+logger = logging.getLogger("f1.video")
 router = APIRouter(prefix="/video", tags=["Video"])
-jobs   = {}
+
+JOBS_MAX = 50
+SECONDES_PAR_TOUR = 90  # estimation, quand le tour n'est pas lisible à l'écran
+jobs: OrderedDict[str, dict] = OrderedDict()
 
 
-@router.post("/analyze")
-async def analyze(
+@router.post("/analyze", status_code=202)
+def analyze(
     background_tasks: BackgroundTasks,
-    file      : UploadFile = File(...),
-    intervalle: int        = Form(2, ge=1),
+    file: UploadFile = File(...),
+    intervalle: int = Form(2, ge=1, le=60),
 ):
-    job_id  = str(uuid.uuid4())[:8]
-    contenu = await file.read()
+    # Un dossier par analyse : deux vidéos ne peuvent pas écraser leurs images
+    dossier = Path(tempfile.mkdtemp(prefix="f1_"))
+    video = dossier / f"video{Path(file.filename or '').suffix}"
+    try:
+        copier(file.file, video, settings.MAX_VIDEO_MB)
+    except Exception:
+        shutil.rmtree(dossier, ignore_errors=True)
+        raise
+
+    job_id = uuid.uuid4().hex
     jobs[job_id] = {"status": "en cours", "resultats": []}
-    background_tasks.add_task(_analyser, job_id, contenu, file.filename, intervalle)
+    while len(jobs) > JOBS_MAX:
+        jobs.popitem(last=False)
+    background_tasks.add_task(_analyser, job_id, video, intervalle)
     return {"job_id": job_id, "message": f"Consulte /video/status/{job_id}"}
 
 
 @router.get("/status/{job_id}")
-async def status(job_id: str):
+def status(job_id: str):
     if job_id not in jobs:
         raise HTTPException(status_code=404, detail="Job introuvable")
     return jobs[job_id]
 
 
-def _analyser(job_id: str, contenu: bytes, nom: str, intervalle: int):
-    # Un dossier par analyse : deux vidéos ne peuvent pas écraser leurs images
-    dossier = tempfile.mkdtemp(prefix=f"f1_{job_id}_")
+def _analyser(job_id: str, video: Path, intervalle: int) -> None:
+    job = jobs[job_id]
     try:
-        chemin = Path(dossier) / f"video{Path(nom or '').suffix}"
-        chemin.write_bytes(contenu)
-        frames = extraire_frames(str(chemin), dossier, intervalle)
+        frames = extraire_frames(str(video), str(video.parent), intervalle)
+        if not frames:
+            raise ValueError("Vidéo illisible")
         rythme = RythmeCommentaires(len(frames))
+        total_estime = max(1, len(frames) * intervalle // SECONDES_PAR_TOUR)
 
-        duree_totale   = len(frames) * intervalle
-        total_laps_est = max(1, duree_totale // 90)
-
-        resultats = []
-        lap_index = {}
-
-        for i, item in enumerate(frames):
-            # Estimer le tour via timestamp (1 tour F1 ~ 90s)
-            lap_estime = max(1, item["timestamp"] // 90 + 1)
-
+        par_tour = {}
+        for item in frames:
             resultat = analyser_frame(
-                frame      = item["frame"],
-                lap        = lap_estime,
-                total_laps = total_laps_est,
-                rythme     = rythme,
+                frame=item["frame"],
+                lap=item["timestamp"] // SECONDES_PAR_TOUR + 1,
+                total_laps=total_estime,
+                rythme=rythme,
             )
             resultat["timestamp"] = item["timestamp"]
-
-            lap_num = resultat.get("lap", lap_estime)
-
-            if lap_num in lap_index:
-                resultats[lap_index[lap_num]] = resultat
-            else:
-                lap_index[lap_num] = len(resultats)
-                resultats.append(resultat)
-
-            jobs[job_id]["resultats"] = sorted(resultats, key=lambda r: r.get("lap", 0))
-
-        jobs[job_id] = {
-            "status"   : "terminé",
-            "resultats": sorted(resultats, key=lambda r: r.get("lap", 0)),
-        }
-
-    except Exception as e:
-        jobs[job_id] = {"status": "erreur", "erreur": str(e), "message": str(e)}
-
+            par_tour[resultat["lap"]] = resultat
+            job["resultats"] = [par_tour[tour] for tour in sorted(par_tour)]
+        job["status"] = "terminé"
+    except Exception:
+        logger.exception("Analyse vidéo impossible")
+        message = "L'analyse de la vidéo a échoué"
+        jobs[job_id] = {"status": "erreur", "erreur": message, "message": message}
     finally:
-        shutil.rmtree(dossier, ignore_errors=True)
+        shutil.rmtree(video.parent, ignore_errors=True)
