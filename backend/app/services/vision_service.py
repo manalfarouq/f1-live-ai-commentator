@@ -3,11 +3,12 @@
 import re
 import cv2
 import easyocr
-from pathlib import Path
 from typing import Dict, List, Optional
 from ultralytics import YOLO
 
-MODEL_DIR  = Path(__file__).resolve().parents[2] / "models"
+from app.core.config import MODEL_DIR
+from app.services.timing.team_mapper import DRIVER_TEAMS
+
 YOLO_MODEL = MODEL_DIR / "yolo_f1_indicators.pt"
 
 YOLO_TO_INDICATOR = {
@@ -23,15 +24,6 @@ YOLO_TO_INDICATOR = {
     "out":                     "out",
     "Checkered":               "checkered",
     "VSC ending":              "vsc_ending",
-}
-
-TEAM_MAP = {
-    "VER":"Red Bull","PER":"Red Bull","LEC":"Ferrari","SAI":"Ferrari",
-    "HAM":"Mercedes","RUS":"Mercedes","NOR":"McLaren","PIA":"McLaren",
-    "ALO":"Aston Martin","STR":"Aston Martin","GAS":"Alpine","OCO":"Alpine",
-    "ALB":"Williams","SAR":"Williams","TSU":"AlphaTauri","RIC":"AlphaTauri",
-    "ZHO":"Alfa Romeo","BOT":"Alfa Romeo","MAG":"Haas","HUL":"Haas",
-    "BEA":"Haas","DOO":"Alpine","LAW":"AlphaTauri","ANT":"Mercedes",
 }
 
 _ocr_reader: Optional[easyocr.Reader] = None
@@ -142,12 +134,12 @@ def _extraire_pilotes(ocr_results: List) -> List[Dict]:
         code_pilote = code_match.group(1)
 
         # filtre les faux positifs (codes inconnus = bruit OCR)
-        if code_pilote not in TEAM_MAP:
+        if code_pilote not in DRIVER_TEAMS:
             continue
         if position < 1 or position > 20:
             continue
 
-        equipe = TEAM_MAP.get(code_pilote, "Unknown")
+        equipe = DRIVER_TEAMS.get(code_pilote, "Unknown")
 
         # cherche un intervalle/temps dans la ligne
         interval = ""

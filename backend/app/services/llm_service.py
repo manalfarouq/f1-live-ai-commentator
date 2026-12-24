@@ -1,14 +1,10 @@
 # backend/app/services/llm_service.py
-import time
-import math
 from google import genai
 from google.api_core.exceptions import ResourceExhausted
 from app.core.config import settings
 
 client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
-QUOTA_PAR_SERVICE = 8
-_cache_llm = {"compteur": 0, "dernier": "Commentaire en attente...", "intervalle": 10}
 _fallback_idx = 0
 
 EVENT_LABELS = {
@@ -39,14 +35,6 @@ def _fallback_contextuel(predictions_list, lap, position_predite, probability, y
     return result
 
 
-def configurer_intervalle(nb_frames: int) -> int:
-    intervalle = max(10, math.ceil(nb_frames / QUOTA_PAR_SERVICE))
-    _cache_llm["intervalle"] = intervalle
-    _cache_llm["compteur"]   = 0
-    print(f"[LLM] {nb_frames} frames → intervalle = {intervalle} (~{nb_frames // intervalle} appels Gemini)")
-    return intervalle
-
-
 def generate_commentary(
     predictions_list : list,
     lap              : int   = 0,
@@ -56,10 +44,6 @@ def generate_commentary(
     yolo_events      : list  = None,
 ) -> str:
     yolo_events = yolo_events or []
-
-    _cache_llm["compteur"] += 1
-    if _cache_llm["compteur"] % _cache_llm["intervalle"] != 0:
-        return _cache_llm["dernier"]
 
     # ── Contexte pilotes
     top3_lines = ""
@@ -113,5 +97,4 @@ CONSIGNES STRICTES :
         print(f"[LLM] Erreur : {e}")
         result = _fallback_contextuel(predictions_list, lap, position_predite, probability, yolo_events)
 
-    _cache_llm["dernier"] = result
     return result

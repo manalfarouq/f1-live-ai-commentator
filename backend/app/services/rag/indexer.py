@@ -25,10 +25,14 @@ def decouper(texte: str) -> list[str]:
         fin = debut + settings.CHUNK_SIZE
         if fin < len(texte):
             coupure = texte.rfind("\n", debut, fin)
-            fin = coupure if coupure > debut else fin
+            # Une coupure trop proche du début ferait reculer la suite : boucle infinie
+            if coupure > debut + settings.CHUNK_OVERLAP:
+                fin = coupure
         morceau = texte[debut:fin].strip()
         if morceau:
             morceaux.append(morceau)
+        if fin >= len(texte):
+            break
         debut = fin - settings.CHUNK_OVERLAP
     return morceaux
 
