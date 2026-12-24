@@ -1,8 +1,8 @@
-name: Tests RAG
+name: Tests
 
 on:
   push:
-    branches: [main,develop, feature/*]
+    branches: [main, develop, "feature/*"]
   pull_request:
     branches: [main]
 
@@ -25,21 +25,25 @@ jobs:
       - name: Installe les dépendances
         run: uv sync
 
+      - name: Vérifie le code
+        run: uv run ruff check --select E4,E7,E9,F backend
+
       - name: Lance les tests
-        run: uv run pytest backend/tests/test_rag.py -v
-        env:
-          SECRET_KEY: test_secret_key_longue_32_chars_ok
-          ALGORITHM: HS256
-          ACCESS_TOKEN_EXPIRE_MINUTES: "1440" 
-          DATABASE_URL: postgresql://test:test@localhost/test
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: test
-          GEMINI_API_KEY: test_key
-          MODEL_PATH: app/models/f1_winner_model.joblib
-          F1_PDF_PATH: data/rag/f1_regles.pdf
-          CHROMA_DIR: data/rag/chroma_db
-          COLLECTION_NAME: f1_knowledge
-          CHUNK_SIZE: "500"
-          CHUNK_OVERLAP: "80"
-          EMBED_MODEL: all-MiniLM-L6-v2
+        run: uv run pytest -v
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
