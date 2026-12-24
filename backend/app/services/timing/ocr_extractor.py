@@ -1,23 +1,29 @@
-# backend/app/services/timing/ocr_extractor.py
+"""Lecture du texte de la colonne de classement avec EasyOCR."""
 
+import logging
+from functools import lru_cache
 
 import cv2
 import easyocr
 
-reader = None
+logger = logging.getLogger("f1.vision")
 
-def init_reader():
-    """Initialise le lecteur OCR une seule fois"""
-    global reader
-    if reader is None:
-        reader = easyocr.Reader(['en'], gpu=False)
-    return reader
+# Le classement F1 TV occupe la bande gauche de l'image
+LARGEUR_CLASSEMENT = 0.28
+
+
+@lru_cache
+def get_reader() -> easyocr.Reader:
+    logger.info("Chargement d'EasyOCR")
+    return easyocr.Reader(["en"], gpu=False)
+
 
 def extract_text_from_image(image_path: str) -> list:
-    """
-    Extrait tout le texte d'une image F1
-    """
-    ocr_reader = init_reader()
+    """Mots reconnus dans le classement : (cadre, texte, confiance)."""
     image = cv2.imread(image_path)
-    results = ocr_reader.readtext(image, detail=1, paragraph=False)
-    return results
+    if image is None:
+        return []
+    hauteur, largeur = image.shape[:2]
+    if largeur > hauteur:  # une image en hauteur est déjà recadrée sur le classement
+        image = image[:, : int(largeur * LARGEUR_CLASSEMENT)]
+    return get_reader().readtext(image)

@@ -1,0 +1,39 @@
+# C4, niveau 2 : les conteneurs et leurs échanges
+u: "Utilisateur\n[Personne]\nvidéo ou question" {
+  class: [bloc; service]
+  icon: ./icons/user.svg
+}
+g: "Gemini 2.5 Flash\n[Externe : Google]\nécrit les commentaires" {
+  class: [bloc; llm; externe]
+  icon: ./icons/googlegemini.svg
+}
+systeme: "F1 Live AI Commentator  [Système]" {
+  class: zone
+  ui: "Tableau de bord\n[React, Vite, nginx]\n:3000" {
+    class: [bloc; service]
+    icon: ./icons/react.svg
+  }
+  api: "API\n[Python, FastAPI]  :8001\nlit, prédit, commente" {
+    class: [bloc; service]
+    icon: ./icons/fastapi.svg
+  }
+  m: "Modèles locaux\n[EasyOCR, YOLOv8, LightGBM]\nlecture et prédiction" {
+    class: [bloc; llm]
+    icon: ./icons/scan-eye.svg
+  }
+  c: "Règlement F1 2025\n[ChromaDB, dans l'API]\nextraits du PDF" {
+    class: [bloc; donnees]
+    icon: ./icons/book-open.svg
+  }
+  db: "Base de données\n[PostgreSQL 15]\nclassements lus" {
+    class: [bloc; donnees]
+    icon: ./icons/postgresql.svg
+  }
+}
+
+u -> systeme.ui: "HTTP" {class: lien}
+systeme.ui -> systeme.api: "JSON et SSE / HTTP" {class: lien}
+g <-> systeme.api: "HTTPS" {class: lien}
+systeme.api -> systeme.m: "en mémoire" {class: lien}
+systeme.api -> systeme.c: "recherche" {class: lien}
+systeme.api -> systeme.db: "SQL" {class: lien}

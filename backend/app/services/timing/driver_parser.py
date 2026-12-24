@@ -1,239 +1,137 @@
-# backend/app/services/timing/driver_parser.py
+"""Classement F1 TV : une ligne par pilote, reconstruite à partir des mots reconnus et de leur place à l'écran."""
 
 import re
+from statistics import median
 
-from .team_mapper import get_team_from_ocr_text, load_team_mapping_from_env
+from .team_mapper import DRIVER_NAMES, DRIVER_TEAMS
 
-VALID_DRIVERS = {
-    'VER', 'PIA', 'NOR', 'TSU', 'LEC', 'RUS', 'STR', 'ANT',
-    'HAM', 'HUL', 'ALO', 'BOR', 'ALB', 'HAD', 'BEA', 'OCO',
-    'SAI', 'GAS', 'COL', 'LAW', 'PER', 'ZHO', 'MAG', 'BOT',
-    'LIN',
-}
-
-DRIVER_NAME_TO_CODE = {
-    'VERSTAPPEN': 'VER', 'PIASTRI': 'PIA', 'NORRIS': 'NOR',
-    'LECLERC': 'LEC', 'RUSSELL': 'RUS', 'ALONSO': 'ALO',
-    'OCON': 'OCO', 'HAMILTON': 'HAM', 'BEARMAN': 'BEA',
-    'STROLL': 'STR', 'HULKENBERG': 'HUL', 'BORTOLETO': 'BOR',
-    'SAINZ': 'SAI', 'TSUNODA': 'TSU', 'ANTONELLI': 'ANT',
-    'ALBON': 'ALB', 'HADJAR': 'HAD', 'LAWSON': 'LAW',
-    'GASLY': 'GAS', 'COLAPINTO': 'COL', 'BOTTAS': 'BOT',
-    'PEREZ': 'PER', 'LINDBLAD': 'LIN',
-}
-
-TEAM_MAPPING = load_team_mapping_from_env()
-
-SPECIAL_STATUSES = {'out', 'in pit', 'dnf', 'dns', 'dsq', 'pit', 'inpit', 'in pit lane'}
-
-CAR_NUMBERS = {
-    '1', '2', '4', '5', '6', '7', '10', '11', '12', '14', '16',
-    '18', '23', '27', '30', '31', '43', '44', '55', '63',
-    '77', '81', '87'
-}
+NOM_VERS_CODE = {nom.upper(): code for code, nom in DRIVER_NAMES.items()}
+POSITION_MAX = 22
 
 
-def normalize_status(text: str) -> str:
-    clean = re.sub(r'[^a-zA-Z ]', '', text).lower().strip()
-    if re.match(r'in\s*p', clean):
-        return 'in pit'
-    if clean == 'out':
-        return 'out'
-    return clean
+def _centre_y(cadre) -> float:
+    return sum(point[1] for point in cadre) / len(cadre)
 
 
-def fix_interval(interval: str) -> str:
-    if not interval or not interval.startswith('+'):
-        return interval
-    match = re.match(r'\+(\d+)(\s*[A-Za-z].*)?$', interval.strip())
-    if match:
-        digits = match.group(1)
-        suffix = match.group(2) or ''
-        if '.' not in digits and len(digits) >= 2:
-            return f"+{digits[:-1]}.{digits[-1]}{suffix}"
-    return interval
+def _pilote(texte: str) -> tuple[str, str, str] | None:
+    """(ce qui précède, code du pilote, ce qui suit), ou None. Le O est souvent lu 0."""
+    for mot in re.finditer(r"[A-Za-z0-9]{3,}", texte):
+        lu = mot.group().upper().replace("0", "O")
+        code = lu if lu in DRIVER_TEAMS else NOM_VERS_CODE.get(lu)
+        if code:
+            return texte[: mot.start()], code, texte[mot.end():]
+    return None
+
+
+def _numero(texte: str) -> int | None:
+    trouve = re.match(r"\s*(\d{1,2})(?!\d)", texte)
+    numero = int(trouve.group(1)) if trouve else 0
+    return numero if 1 <= numero <= POSITION_MAX else None
+
+
+def _ecart(texte: str) -> str | None:
+    """'+1.760', 'out' ou 'in pit'. La lettre du pneu, collée à l'écart, est laissée de côté."""
+    trouve = re.search(r"\+\s*(\d+)(?:[.,](\d+))?", texte)
+    if trouve:
+        entier, decimales = trouve.groups()
+        if decimales is None and len(entier) >= 2:  # le point n'a pas été lu
+            coupe = -3 if len(entier) >= 4 else -1  # +1367 pour +1.367, +24 pour +2.4
+            entier, decimales = entier[:coupe], entier[coupe:]
+        return f"+{entier}.{decimales}" if decimales else f"+{entier}"
+    statut = re.sub(r"[^a-z ]", "", texte.lower()).strip()
+    if re.search(r"\bin\s*p", statut):
+        return "in pit"
+    # "Out Lap" (tour de sortie des stands) n'est pas un abandon
+    if re.search(r"\bout\b(?!\s*lap)", statut):
+        return "out"
+    return next((mot for mot in ("dnf", "dns", "dsq") if mot in statut.split()), None)
+
+
+def _numeros_coherents(numeros: list[int | None]) -> list[int | None]:
+    """Garde la plus longue suite de numéros qui peut exister, et efface les erreurs de lecture.
+
+    De haut en bas, le numéro augmente d'au moins un par ligne.
+    """
+    suites: list[list[int]] = []
+    for i, numero in enumerate(numeros):
+        if numero is None or numero < i + 1:
+            suites.append([])
+            continue
+        precedentes = [s for j, s in enumerate(suites) if s and numero - numeros[j] >= i - j]
+        suites.append(max(precedentes, key=len, default=[]) + [i])
+    gardes = set(max(suites, key=len, default=[]))
+    return [numero if i in gardes else None for i, numero in enumerate(numeros)]
+
+
+def _positions(numeros: list[int | None], hauteurs: list[float]) -> list[int]:
+    """Complète les numéros non lus. Un trou de deux lignes compte pour un pilote non lu."""
+    numeros = _numeros_coherents(numeros)
+    ecarts = [b - a for a, b in zip(hauteurs, hauteurs[1:], strict=False)]
+    pas = median(ecarts) if ecarts else 1
+
+    def saut(i: int) -> int:
+        return 2 if 1.7 < ecarts[i] / pas < 2.4 else 1
+
+    positions = list(numeros)
+    premier = next((i for i, numero in enumerate(numeros) if numero), None)
+    if premier is None:
+        positions[0], premier = 1, 0
+    for i in range(premier - 1, -1, -1):
+        positions[i] = max(i + 1, positions[i + 1] - saut(i))
+    for i in range(premier + 1, len(positions)):
+        if positions[i] is not None:
+            continue
+        positions[i] = positions[i - 1] + saut(i - 1)
+        suivant = next((j for j in range(i + 1, len(numeros)) if numeros[j]), None)
+        if suivant is not None:
+            positions[i] = min(positions[i], numeros[suivant] - (suivant - i))
+    return positions
 
 
 def parse_driver_data(ocr_results: list) -> list[dict]:
-    sorted_results = sorted(ocr_results, key=lambda x: x[0][0][1])
+    """Un dictionnaire par pilote : position, driver, team, y et, s'il est lu, interval."""
+    lignes, vus = [], set()
+    for cadre, texte, _ in sorted(ocr_results, key=lambda mot: _centre_y(mot[0])):
+        lu = _pilote(texte)
+        if lu and lu[1] not in vus:
+            avant, code, apres = lu
+            vus.add(code)
+            lignes.append({
+                "driver": code, "y": _centre_y(cadre), "x": cadre[0][0],
+                "numero": _numero(avant), "suite": [apres],
+            })
+    if not lignes:
+        return []
 
-    drivers_dict     = {}
-    position_counter = 1
-    processed_indices = set()
+    hauteurs = [ligne["y"] for ligne in lignes]
+    ecarts = [b - a for a, b in zip(hauteurs, hauteurs[1:], strict=False)]
+    tolerance = 0.45 * median(ecarts) if ecarts else 10
 
-    i = 0
-    while i < len(sorted_results):
-        if i in processed_indices:
-            i += 1
+    for cadre, texte, _ in sorted(ocr_results, key=lambda mot: mot[0][0][0]):
+        if _pilote(texte):
             continue
+        y, x = _centre_y(cadre), cadre[0][0]
+        ligne = min(lignes, key=lambda ligne: abs(ligne["y"] - y))
+        if abs(ligne["y"] - y) > tolerance:
+            continue
+        if x < ligne["x"]:
+            ligne["numero"] = ligne["numero"] or _numero(texte)
+        else:
+            ligne["suite"].append(texte)
 
-        bbox, text, prob = sorted_results[i]
-        text      = text.strip()
-        current_y = bbox[0][1]
-
-        # ── Cas 1 : Position + pilote collés ("13 W ALB", "1 VERSTAPPEN") ───
-        # Essaie d'abord avec nom complet
-        match_full = re.match(r'^(\d{1,2})\s+([A-Z]{4,})$', text)
-        if match_full:
-            pos  = int(match_full.group(1))
-            name = match_full.group(2)
-            if 1 <= pos <= 22 and name in DRIVER_NAME_TO_CODE:
-                pilot = DRIVER_NAME_TO_CODE[name]
-                drivers_dict[pos] = {
-                    'position': pos,
-                    'driver'  : pilot,
-                    'team'    : TEAM_MAPPING.get(pilot, 'Unknown'),
-                }
-                processed_indices.add(i)
-                i += 1
-                continue
-
-        # Cas 1b : Position + code 3 lettres avec préfixe ("13 W ALB")
-        match = re.match(r'^(\d{1,2})\s.*?([A-Z]{3})', text)
-        if match:
-            pos, pilot = int(match.group(1)), match.group(2)
-            if 1 <= pos <= 22 and pilot in VALID_DRIVERS:
-                team = get_team_from_ocr_text(text) or TEAM_MAPPING.get(pilot, 'Unknown')
-                drivers_dict[pos] = {'position': pos, 'driver': pilot, 'team': team}
-                processed_indices.add(i)
-
-                interval_match = re.search(r'\+[\d.]+\s*[A-Za-z]', text)
-                if interval_match:
-                    drivers_dict[pos]['interval'] = fix_interval(interval_match.group(0))
-                elif i + 1 < len(sorted_results):
-                    _, next_text, _ = sorted_results[i + 1]
-                    ns = normalize_status(next_text)
-                    if ns in SPECIAL_STATUSES:
-                        drivers_dict[pos]['interval'] = ns
-                        processed_indices.add(i + 1)
-                    elif '+' in next_text:
-                        drivers_dict[pos]['interval'] = fix_interval(next_text.strip())
-                        processed_indices.add(i + 1)
-
-                i += 1
-                continue
-
-        # ── Cas 2 : Position seule ("10", "12") ─────────────────────────────
-        if re.match(r'^\d{1,2}$', text):
-            pos = int(text)
-            if text in CAR_NUMBERS:
-                i += 1
-                continue
-            if 1 <= pos <= 22 and pos not in drivers_dict:
-                drivers_dict[pos] = {'position': pos}
-                processed_indices.add(i)
-
-                for j in range(i + 1, min(i + 5, len(sorted_results))):
-                    if j in processed_indices:
-                        continue
-                    next_bbox, next_text, _ = sorted_results[j]
-                    next_clean = next_text.strip()
-
-                    if abs(next_bbox[0][1] - current_y) > 30:
-                        break
-
-                    if 'driver' not in drivers_dict[pos]:
-                        # Nom complet
-                        if next_clean.upper() in DRIVER_NAME_TO_CODE:
-                            pilot = DRIVER_NAME_TO_CODE[next_clean.upper()]
-                            drivers_dict[pos]['driver'] = pilot
-                            drivers_dict[pos]['team']   = TEAM_MAPPING.get(pilot, 'Unknown')
-                            processed_indices.add(j)
-                        else:
-                            pilot_match = re.search(r'([A-Za-z]{3})', next_clean)
-                            if pilot_match:
-                                candidate = pilot_match.group(1).upper()
-                                if candidate in VALID_DRIVERS:
-                                    drivers_dict[pos]['driver'] = candidate
-                                    drivers_dict[pos]['team']   = TEAM_MAPPING.get(candidate, 'Unknown')
-                                    processed_indices.add(j)
-
-                    if 'interval' not in drivers_dict[pos]:
-                        ns = normalize_status(next_clean)
-                        if ns in SPECIAL_STATUSES:
-                            drivers_dict[pos]['interval'] = ns
-                            processed_indices.add(j)
-                        elif '+' in next_clean or 'Interval' in next_clean:
-                            drivers_dict[pos]['interval'] = fix_interval(next_clean)
-                            processed_indices.add(j)
-
-                i += 1
-                continue
-
-        # ── Cas 3 : Pilote code + reste ("NOR +24.645 H", "PIA Out") ────────
-        match3 = re.match(r'^([A-Z]{3})\s+(.+)$', text)
-        if match3:
-            pilot = match3.group(1)
-            rest  = match3.group(2).strip()
-            if pilot in VALID_DRIVERS:
-                while position_counter in drivers_dict:
-                    position_counter += 1
-                if position_counter <= 22:
-                    ns = normalize_status(rest)
-                    interval = ns if ns in SPECIAL_STATUSES else (fix_interval(rest) if rest.startswith('+') else rest)
-                    drivers_dict[position_counter] = {
-                        'position': position_counter,
-                        'driver'  : pilot,
-                        'team'    : TEAM_MAPPING.get(pilot, 'Unknown'),
-                        'interval': interval,
-                    }
-                    processed_indices.add(i)
-                    position_counter += 1
-                i += 1
-                continue
-
-        # ── Cas 4 : Code 3 lettres seul ("VER", "Lec") ──────────────────────
-        if text.upper() in VALID_DRIVERS:
-            pilot = text.upper()
-            while position_counter in drivers_dict:
-                position_counter += 1
-            if position_counter <= 22:
-                drivers_dict[position_counter] = {
-                    'position': position_counter,
-                    'driver'  : pilot,
-                    'team'    : TEAM_MAPPING.get(pilot, 'Unknown'),
-                }
-                processed_indices.add(i)
-
-                if i + 1 < len(sorted_results) and (i + 1) not in processed_indices:
-                    _, next_text, _ = sorted_results[i + 1]
-                    ns = normalize_status(next_text)
-                    if ns in SPECIAL_STATUSES:
-                        drivers_dict[position_counter]['interval'] = ns
-                        processed_indices.add(i + 1)
-                    elif '+' in next_text or 'Interval' in next_text:
-                        drivers_dict[position_counter]['interval'] = fix_interval(next_text.strip())
-                        processed_indices.add(i + 1)
-
-                position_counter += 1
-                i += 1
-                continue
-
-        # ── Cas 4b : Nom complet seul ("VERSTAPPEN", "HAMILTON") ────────────
-        if text.upper() in DRIVER_NAME_TO_CODE:
-            pilot = DRIVER_NAME_TO_CODE[text.upper()]
-            while position_counter in drivers_dict:
-                position_counter += 1
-            if position_counter <= 22:
-                drivers_dict[position_counter] = {
-                    'position': position_counter,
-                    'driver'  : pilot,
-                    'team'    : TEAM_MAPPING.get(pilot, 'Unknown'),
-                }
-                processed_indices.add(i)
-
-                if i + 1 < len(sorted_results) and (i + 1) not in processed_indices:
-                    _, next_text, _ = sorted_results[i + 1]
-                    ns = normalize_status(next_text)
-                    if ns in SPECIAL_STATUSES:
-                        drivers_dict[position_counter]['interval'] = ns
-                        processed_indices.add(i + 1)
-                    elif '+' in next_text or 'Interval' in next_text:
-                        drivers_dict[position_counter]['interval'] = fix_interval(next_text.strip())
-                        processed_indices.add(i + 1)
-
-                position_counter += 1
-
-        i += 1
-
-    return sorted(drivers_dict.values(), key=lambda x: x['position'])
+    positions = _positions([ligne["numero"] for ligne in lignes], hauteurs)
+    pilotes = []
+    for ligne, position in zip(lignes, positions, strict=True):
+        if position > POSITION_MAX:
+            break
+        pilote = {
+            "position": position,
+            "driver": ligne["driver"],
+            "team": DRIVER_TEAMS[ligne["driver"]],
+            "y": ligne["y"],
+        }
+        ecart = _ecart(" ".join(ligne["suite"]))
+        if ecart:
+            pilote["interval"] = ecart
+        pilotes.append(pilote)
+    return pilotes

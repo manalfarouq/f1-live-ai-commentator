@@ -83,18 +83,20 @@
 
 ## 🏗️ Architecture
 
-```mermaid
-flowchart LR
-    UI[Tableau de bord React] -->|vidéo ou question| API[API FastAPI]
-    API --> V[Lecture de l'image<br/>EasyOCR et YOLOv8]
-    V -->|positions, tour, drapeaux| ML[LightGBM<br/>arrivée et victoire]
-    ML --> C[Commentaire<br/>Gemini 2.5 Flash]
-    R[(Règlement F1<br/>ChromaDB)] --> C
-    C --> API
-    API <--> DB[(PostgreSQL)]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/container-dark.svg">
+  <img src="docs/architecture/container-light.svg" alt="L'utilisateur envoie une vidéo ou une question depuis le tableau de bord React. L'API FastAPI lit l'image avec EasyOCR et YOLOv8, prédit avec LightGBM, cherche des extraits du règlement dans ChromaDB, demande le commentaire à Gemini en HTTPS et enregistre les classements dans PostgreSQL.">
+</picture>
+
+[Toutes les vues](docs/architecture/README.md) : conteneurs, entraînement et analyse d'une vidéo.
 
 Les choix importants sont expliqués dans [docs/adr](docs/adr).
+
+### Aperçu
+
+![Tableau de bord : probabilité de victoire, classement lu à l'écran, tours analysés et commentaires](docs/images/tableau-de-bord.png)
+
+Vidéo de démonstration fabriquée, sans image de course. Sans clé Gemini, l'application écrit les commentaires de secours visibles ici.
 
 ---
 
@@ -166,7 +168,9 @@ npm run dev
 f1-live-ai-commentator/
 │
 ├── backend/
-│   ├── training/train_model.py        # Entraînement et mesure des modèles
+│   ├── training/
+│   │   ├── train_model.py             # Entraînement et mesure des modèles
+│   │   └── evaluate_reading.py        # Mesure de la lecture à l'écran
 │   ├── app/
 │   │   ├── core/
 │   │   │   ├── config.py              # Settings Pydantic
@@ -210,7 +214,7 @@ f1-live-ai-commentator/
 │   └── yolo_f1_indicators.pt          # Détection des drapeaux et indicateurs
 │
 ├── notebooks/                         # Exploration et ancien modèle v5
-├── docs/adr/                          # Décisions techniques
+├── docs/                              # Schémas d'architecture et décisions techniques
 │
 ├── docker-compose.yml
 ├── .env.example
@@ -247,6 +251,30 @@ Une MAE de 1,67 veut dire que le modèle se trompe en moyenne de 1,67 place. Les
 **Le gain est faible.** La position actuelle dit déjà presque tout, surtout en fin de course. Pour désigner le vainqueur, le modèle est aussi précis que de miser sur le leader (score de Brier de 0,0203 dans les deux cas).
 
 **Pourquoi pas 1,31 ?** C'est le score que ce README donnait pour le modèle v5. Certaines de ses variables, comme les points au championnat, contenaient déjà le résultat de la course à prédire. [L'explication complète](docs/adr/0001-modele-sans-fuite-de-donnees.md).
+
+### Lecture à l'écran
+
+Le classement est lu avec EasyOCR sur la partie gauche de l'image. Mesuré sur 12 captures de course qui n'ont pas servi à la mise au point :
+
+| | Pilotes à la bonne place |
+|---|---|
+| Ancienne lecture | 150 sur 242 (62,0 %) |
+| **Lecture actuelle** | **236 sur 242 (97,5 %)** |
+
+Cinq des six erreurs venaient de pilotes absents de la liste des noms. Ils y ont été ajoutés ensuite, donc le score actuel sur ces images (241 sur 242) n'est plus un test neutre. Toutes les captures ont le même habillage télévisé : un autre affichage n'a pas été testé. La détection des drapeaux par YOLO n'a pas été mesurée.
+
+```bash
+cd backend && uv run python -m training.evaluate_reading
+```
+
+### Temps de réponse
+
+| Étape | Médiane | P95 |
+|---|---|---|
+| `/predict` | 4,7 ms | 7,7 ms |
+| `/f1-data/extract`, une capture | 2,6 s | |
+
+Mesuré le 24 décembre 2026 dans Docker, sur processeur seul (4 cœurs, 2,1 GHz), sans le réseau. Presque tout le temps d'une capture est passé dans EasyOCR.
 
 ### Refaire les mesures
 
@@ -364,13 +392,13 @@ uv run ruff check backend
 cd frontend && npm run lint && npm run build
 ```
 
-51 tests couvrent 83 % du code du backend. Ils utilisent les vrais modèles LightGBM et une base SQLite. Gemini, EasyOCR et YOLO sont simulés : aucune clé n'est nécessaire. GitHub Actions les lance à chaque pull request.
+59 tests couvrent 88 % du code du backend. Ils utilisent les vrais modèles LightGBM et une base SQLite. Gemini, EasyOCR et YOLO sont simulés : aucune clé n'est nécessaire. GitHub Actions les lance à chaque pull request, puis démarre l'application complète avec Docker Compose.
 
 ---
 
 ## ⚠️ Limites
 
-- La justesse de la lecture à l'écran (EasyOCR et YOLO) n'a pas été mesurée. Une position mal lue donne une prédiction fausse.
+- La lecture à l'écran est mesurée sur un seul habillage télévisé, et la détection des drapeaux ne l'est pas. Une position mal lue donne une prédiction fausse.
 - La qualité des réponses sur le règlement n'a pas été mesurée non plus.
 - La course est analysée à partir d'une vidéo envoyée, pas d'un flux en direct.
 - L'API n'a pas d'authentification. Elle est prévue pour une démonstration en local.
@@ -408,11 +436,7 @@ EMBED_MODEL=all-MiniLM-L6-v2
 
 ## 🤝 Contribution
 
-1. Fork le projet
-2. Créer une branche : `git checkout -b feature/ma-feature`
-3. Commit : `git commit -m 'feat: description claire'`
-4. Push : `git push origin feature/ma-feature`
-5. Ouvrir une Pull Request
+Pour contribuer, voir [CONTRIBUTING.md](CONTRIBUTING.md). Pour signaler un problème de sécurité, voir [SECURITY.md](SECURITY.md).
 
 ---
 

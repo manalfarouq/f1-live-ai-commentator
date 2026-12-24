@@ -196,14 +196,20 @@ const CommentItem = ({ persona, text, lap }) => {
   );
 };
 
+// ── Événements ───────────────────────────────────────────────────────────────
+const COULEURS_EVENEMENTS = { yellow_flag: "#ffeb3b", warning: "#ffeb3b", green_flag: "#00e676", fastest_lap: "#9c27b0", checkered: "#fff" };
+
+/** Les cinq derniers événements lus à l'écran, notés au tour où ils apparaissent. */
+const listerEvenements = (results) => results
+  .flatMap((r, i) => (r.events ?? [])
+    .filter(nom => !results[i - 1]?.events?.includes(nom))
+    .map(nom => ({ c: COULEURS_EVENEMENTS[nom] ?? "#e8001d", l: nom.replaceAll("_", " ").toUpperCase(), s: `LAP ${r.lap}` })))
+  .slice(-5)
+  .reverse();
+
 // ── Ticker ───────────────────────────────────────────────────────────────────
 const Ticker = ({ results }) => {
-  const DEFAULT = [
-    { icon: "★", c: "#ffd700", text: "NEW FASTEST LAP: MAX VERSTAPPEN — 1:32.451" },
-    { icon: "⚑", c: "#ffeb3b", text: "YELLOW FLAG IN SECTOR 3 — MAGNUSSEN OFF TRACK" },
-    { icon: "↺", c: "#fff",    text: "PIT WINDOW OPEN FOR MEDIUM TIRE RUNNERS" },
-    { icon: "i", c: "#00f5ff", text: "RACE PROGRESS: LAP 16/57 — TRACK TEMP 34.2°C — AIR TEMP 22.8°C" },
-  ];
+  const DEFAULT = [{ icon: "i", c: "#00f5ff", text: "UPLOAD A RACE VIDEO TO START THE ANALYSIS" }];
   const items = results.length > 0
     ? results.slice(-6).filter(r => isValidCommentary(r.commentary_llm)).map(r => ({ icon: "▶", c: "#e8001d", text: `LAP ${r.lap} — ${r.commentary_llm}` }))
     : DEFAULT;
@@ -437,7 +443,12 @@ const F1Dashboard = () => {
     setResults([]); setSelectedLap(null); setPhase(PHASE_STATES.IDLE); setJobId(null); setProgress(0); setErrMsg(""); videoUpload.reset();
   }, [videoUpload]);
 
-  const statusText  = phase === PHASE_STATES.PROCESSING ? "ANALYZING" : phase === PHASE_STATES.DONE ? "RACE COMPLETE" : "PRE-RACE";
+  const precedent = results[results.indexOf(currentResult) - 1];
+  const variation = currentResult?.prediction && precedent?.prediction
+    ? currentResult.prediction.probability - precedent.prediction.probability
+    : null;
+  const evenements = listerEvenements(results);
+  const statusText  = phase === PHASE_STATES.PROCESSING ? "ANALYZING" : phase === PHASE_STATES.DONE ? "ANALYSIS COMPLETE" : "WAITING FOR A VIDEO";
   const statusColor = phase === PHASE_STATES.PROCESSING ? "#e8001d" : phase === PHASE_STATES.DONE ? "#00e676" : "#444";
 
   return (
@@ -461,18 +472,13 @@ const F1Dashboard = () => {
           <span style={{ fontFamily: "'Orbitron'", fontWeight: 700, fontSize: 13, letterSpacing: 2, color: "#fff" }}>LIVE AI COMMENTATOR</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: "'Share Tech Mono'", fontSize: 10, color: "#555", letterSpacing: 1 }}>
-          <span style={{ color: "#e8001d" }}>·</span><span>LIVE STREAM</span>
-          <span style={{ color: "#e8001d" }}>·</span><span>BAHRAIN GP</span>
+          <span style={{ color: "#e8001d" }}>·</span><span>VIDEO ANALYSIS</span>
           <span style={{ color: "#e8001d" }}>·</span>
           <span style={{ color: statusColor, display: "flex", alignItems: "center", gap: 5 }}>
             {phase === PHASE_STATES.PROCESSING && <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#e8001d", display: "inline-block", animation: "blink 1s infinite" }} />}
             {statusText}
           </span>
           {results.length > 0 && <><span style={{ color: "#e8001d" }}>·</span><span style={{ color: "#777" }}>LAP {currentResult?.lap ?? 0}</span></>}
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 20, fontFamily: "'Share Tech Mono'", fontSize: 10, color: "#555" }}>
-          <span>TRACK <span style={{ color: "#888" }}>34.2°C</span></span>
-          <span>AIR <span style={{ color: "#888" }}>22.8°C</span></span>
         </div>
       </header>
 
@@ -486,13 +492,13 @@ const F1Dashboard = () => {
             <ProbChart data={results} w={200} h={72} />
             <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 6 }}>
               <span style={{ fontFamily: "'Orbitron'", fontWeight: 900, fontSize: 28, color: "#fff" }}>{currentResult?.prediction?.probability?.toFixed(0) ?? "—"}%</span>
-              <span style={{ fontFamily: "'Share Tech Mono'", fontSize: 11, color: "#00e676" }}>{currentResult ? `▲${((currentResult.prediction?.probability ?? 50) - 50).toFixed(1)}` : "—"}</span>
+              <span style={{ fontFamily: "'Share Tech Mono'", fontSize: 11, color: variation < 0 ? "#e8001d" : "#00e676" }}>{variation === null ? "" : `${variation < 0 ? "▼" : "▲"}${Math.abs(variation).toFixed(1)}`}</span>
             </div>
-            <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, color: "#333", marginTop: 3 }}>{jobId ? `JOB #${jobId.slice(0, 8).toUpperCase()}` : "PRE-RACE"}</div>
+            <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, color: "#333", marginTop: 3 }}>{jobId ? `JOB #${jobId.slice(0, 8).toUpperCase()}` : "WAITING FOR A VIDEO"}</div>
           </div>
 
           <div style={{ padding: "12px 16px", borderBottom: "1px solid #1a1a1a", flexShrink: 0 }}>
-            <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, letterSpacing: 3, color: "#444", marginBottom: 10 }}>LIVE TELEMETRY (OCR)</div>
+            <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, letterSpacing: 3, color: "#444", marginBottom: 10 }}>ON-SCREEN RANKING (OCR)</div>
             {drivers.slice(0, 4).map((d, i) => (
               <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0", borderBottom: "1px solid #111" }}>
                 <span style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, color: "#444", width: 12, flexShrink: 0 }}>{d.position ?? i + 1}</span>
@@ -501,22 +507,18 @@ const F1Dashboard = () => {
                   {((d.name ?? d.code ?? `P${i + 1}`).toUpperCase().split(" ").pop() || "").slice(0, 3)}
                 </span>
                 <span style={{ fontFamily: "'Share Tech Mono'", fontSize: 10, color: i === 0 ? "#00e676" : "#666" }}>
-                  {d.interval ?? (i === 0 ? "LEADER" : "—")}
+                  {d.interval || (i === 0 ? "LEADER" : "—")}
                 </span>
               </div>
             ))}
           </div>
 
           <div style={{ padding: "12px 16px", borderBottom: "1px solid #1a1a1a", flexShrink: 0 }}>
-            <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, letterSpacing: 3, color: "#444", marginBottom: 12 }}>RACE TIMELINE</div>
+            <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, letterSpacing: 3, color: "#444", marginBottom: 12 }}>EVENTS DETECTED (YOLO)</div>
             <div style={{ position: "relative", paddingLeft: 18 }}>
               <div style={{ position: "absolute", left: 5, top: 4, bottom: 4, width: 1, background: "#1a1a1a" }} />
-              {[
-                { c: "#e8001d", l: "BOX BOX",        s: "LAP 32 · SECTOR 2" },
-                { c: "#ffeb3b", l: "YELLOW FLAG S2",  s: "LAP 28 · SECTOR 2" },
-                { c: "#9c27b0", l: "FASTEST LAP",     s: "LAP 15 · SECTOR 2" },
-                { c: "#00e676", l: "RACE START",       s: "LAP 1 · SECTOR 1"  },
-              ].map((ev, i) => (
+              {evenements.length === 0 && <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, color: "#444" }}>NONE YET</div>}
+              {evenements.map((ev, i) => (
                 <div key={i} style={{ marginBottom: 14, position: "relative" }}>
                   <div style={{ position: "absolute", left: -14, top: 3, width: 8, height: 8, borderRadius: "50%", background: ev.c }} />
                   <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 10, color: ev.c, fontWeight: 700 }}>{ev.l}</div>
@@ -649,7 +651,6 @@ const F1Dashboard = () => {
             <div style={{ padding: "12px 14px", overflow: "auto" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
                 <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, letterSpacing: 3, color: "#444" }}>LIVE TIMING</div>
-                <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 8, color: "#9c27b0", border: "1px solid #9c27b033", padding: "2px 7px" }}>◈ SECTOR 1: PURPLE</div>
               </div>
               {drivers.slice(0, 6).map((d, i) => (
                 <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, padding: "7px 0", borderBottom: "1px solid #111" }}>
@@ -659,7 +660,7 @@ const F1Dashboard = () => {
                     <div style={{ fontFamily: "'Rajdhani'", fontSize: 13, fontWeight: 700, color: "#ccc", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{(d.name ?? d.code ?? "—").toUpperCase()}</div>
                     <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 8, color: "#444", marginTop: 1 }}>{(d.team ?? "—").toUpperCase()}</div>
                   </div>
-                  <span style={{ fontFamily: "'Share Tech Mono'", fontSize: 10, color: i === 0 ? "#00e676" : "#666", flexShrink: 0 }}>{d.interval ?? (i === 0 ? "LEADER" : "—")}</span>
+                  <span style={{ fontFamily: "'Share Tech Mono'", fontSize: 10, color: i === 0 ? "#00e676" : "#666", flexShrink: 0 }}>{d.interval || (i === 0 ? "LEADER" : "—")}</span>
                 </div>
               ))}
             </div>

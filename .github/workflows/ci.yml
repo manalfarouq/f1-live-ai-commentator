@@ -50,3 +50,31 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  docker:
+    # Vraies images et vrais modèles. Sans clé Gemini, seule la génération de texte n'est pas testée.
+    name: Docker Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Libère de la place pour PyTorch
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+
+      - name: Démarre l'application
+        run: |
+          cp .env.example .env
+          docker compose up --build --wait --wait-timeout 300
+
+      - name: Demande une prédiction
+        run: |
+          curl --fail --silent --retry 20 --retry-delay 3 --retry-all-errors http://localhost:8001/health
+          curl --fail --silent http://localhost:8001/predict -H "Content-Type: application/json" \
+            -d '{"DriverID": "leclerc", "ConstructorName": "Ferrari", "CircuitID": "monaco", "Grid": 2, "lap": 42, "total_laps": 78, "current_position": 2, "nb_pit_stops": 1}' | tee prediction.json
+          jq -e '.position_predite >= 1 and .probability <= 100' prediction.json
+          curl --fail --silent --output /dev/null http://localhost:3000
+
+      - name: Affiche les journaux
+        if: failure()
+        run: docker compose logs

@@ -1,0 +1,46 @@
+# Flux de données : l'entraînement et l'analyse d'une vidéo sont séparés
+t: "Entraînement, hors ligne : écrit les modèles v6" {
+  class: zone
+  d: "training_dataset_v2.csv\n1996 à 2023\nun pilote, un tour" {
+    class: [bloc; donnees]
+    icon: ./icons/file-text.svg
+  }
+  f: "Variables\n[build_features]\nconnues pendant la course" {
+    class: [bloc; service]
+    icon: ./icons/list-checks.svg
+  }
+  lg: "Deux modèles\n[LightGBM]\narrivée et victoire" {
+    class: [bloc; llm]
+    icon: ./icons/trending-up.svg
+  }
+  ev: "Évaluation\n34 courses jamais vues\ncontre une règle simple" {
+    class: [bloc; service]
+    icon: ./icons/chart-column.svg
+  }
+}
+i: "Analyse d'une vidéo : lit les modèles v6" {
+  class: zone
+  vd: "Images de la vidéo\n[OpenCV]\nune toutes les 2 s" {
+    class: [bloc; donnees]
+    icon: ./icons/film.svg
+  }
+  ocr: "Lecture\n[EasyOCR, YOLOv8]\nclassement, tour, drapeaux" {
+    class: [bloc; llm]
+    icon: ./icons/scan-eye.svg
+  }
+  p: "Prédiction\n[LightGBM]\nplace et victoire" {
+    class: [bloc; llm]
+    icon: ./icons/trending-up.svg
+  }
+  com: "Commentaire\n[Gemini, règlement F1]\ntexte de secours sinon" {
+    class: [bloc; llm]
+    icon: ./icons/googlegemini.svg
+  }
+}
+
+t.d -> t.f: "lignes" {class: lien}
+t.f -> t.lg: "saisons jusqu'à 2019" {class: lien}
+t.lg -> t.ev: "saisons 2022 et 2023" {class: lien}
+i.vd -> i.ocr: "image" {class: lien}
+i.ocr -> i.p: "position, tour" {class: lien}
+i.p -> i.com: "8 appels au plus" {class: lien}
