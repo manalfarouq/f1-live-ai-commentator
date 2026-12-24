@@ -1,7 +1,5 @@
-# notebooks/team_mapper.py
+# backend/app/services/timing/team_mapper.py
 # Données 2026 — générées depuis f1_drivers_2026.xlsx
-
-import os
 
 DRIVER_TEAMS = {
     "VER": "Red Bull Racing",
@@ -30,6 +28,9 @@ DRIVER_TEAMS = {
     # Anciens pilotes (compatibilité)
     "ZHO": "Kick Sauber",
     "MAG": "Haas",
+    "RIC": "Racing Bulls",
+    "SAR": "Williams",
+    "DOO": "Alpine",
 }
 
 DRIVER_NAMES = {
@@ -67,7 +68,7 @@ OCR_TEAM_KEYWORDS = {
 def load_team_mapping_from_env() -> dict:
     """
     Retourne le mapping pilote → équipe.
-    Conservée pour compatibilité avec driver_parser.py et analyse_frame.py.
+    Utilisée par driver_parser.py.
     """
     return DRIVER_TEAMS.copy()
 

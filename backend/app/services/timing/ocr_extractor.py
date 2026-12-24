@@ -1,4 +1,4 @@
-# notebooks/ocr_extractor.py
+# backend/app/services/timing/ocr_extractor.py
 
 import cv2
 import easyocr

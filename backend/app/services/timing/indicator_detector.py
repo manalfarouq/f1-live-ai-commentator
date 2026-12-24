@@ -1,12 +1,14 @@
-# notebooks/indicator_detector.py
+# backend/app/services/timing/indicator_detector.py
 
-import cv2
-from ultralytics import YOLO
 from typing import Dict, Optional
+
+from ultralytics import YOLO
+
+from app.core.config import MODEL_DIR
 
 
 # Paramètres
-MODEL_PATH = "models/yolo_f1_indicators.pt"
+MODEL_PATH = MODEL_DIR / "yolo_f1_indicators.pt"
 
 # Correspondance classes YOLO → noms métier
 # On garde les mêmes noms qu'avant pour ne pas casser le reste du pipeline
@@ -41,7 +43,7 @@ _model: Optional[YOLO] = None
 def get_model() -> YOLO:
     global _model
     if _model is None:
-        _model = YOLO(MODEL_PATH)
+        _model = YOLO(str(MODEL_PATH))
     return _model
 
 

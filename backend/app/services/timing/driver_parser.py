@@ -1,8 +1,9 @@
-# notebooks/driver_parser.py
+# backend/app/services/timing/driver_parser.py
 
 import re
 from typing import List, Dict
-from team_mapper import load_team_mapping_from_env, get_team_from_ocr_text
+
+from .team_mapper import get_team_from_ocr_text, load_team_mapping_from_env
 
 VALID_DRIVERS = {
     'VER', 'PIA', 'NOR', 'TSU', 'LEC', 'RUS', 'STR', 'ANT',
