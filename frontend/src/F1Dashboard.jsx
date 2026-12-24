@@ -15,7 +15,7 @@ const PERSONA_STYLES = {
 
 const PHASE_STATES = { IDLE: "idle", UPLOADING: "uploading", PROCESSING: "processing", DONE: "done", ERROR: "error" };
 const TAB_KEYS     = { COMMENTARY: "commentary", STRATEGY: "strategy", CHAT: "chat" };
-const API_BASE_URL = "http://localhost:8001";
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8001";
 
 const getTeamColor = (team = "") => {
   const n = team.toLowerCase().replace(/\s+/g, "_");
@@ -74,7 +74,7 @@ const useChatStream = () => {
               acc += ev.delta.text;
               setStreaming(acc);
             }
-          } catch (_e) { /* skip malformed */ }
+          } catch { /* skip malformed */ }
         }
       }
       setMessages(m => [...m, { role: "assistant", text: acc || "No response." }]);
@@ -89,8 +89,8 @@ const useChatStream = () => {
             body: JSON.stringify({ question: q, history }),
           });
           const d = await r2.json();
-          setMessages(m => [...m, { role: "assistant", text: d.reponse ?? d.answer ?? "Réponse indisponible." }]);
-        } catch (_e) {
+          setMessages(m => [...m, { role: "assistant", text: d.answer ?? "Réponse indisponible." }]);
+        } catch {
           setError("Backend unreachable — start your FastAPI server on port 8001.");
         }
       }
@@ -439,7 +439,6 @@ const F1Dashboard = () => {
 
   const statusText  = phase === PHASE_STATES.PROCESSING ? "ANALYZING" : phase === PHASE_STATES.DONE ? "RACE COMPLETE" : "PRE-RACE";
   const statusColor = phase === PHASE_STATES.PROCESSING ? "#e8001d" : phase === PHASE_STATES.DONE ? "#00e676" : "#444";
-  const indicators  = currentResult?.indicators ? Object.entries(currentResult.indicators).filter(([, v]) => v).map(([k]) => k) : [];
 
   return (
     <div style={{ width: "100vw", height: "100vh", background: "#080808", color: "#fff", overflow: "hidden", display: "flex", flexDirection: "column", fontFamily: "'Rajdhani', sans-serif", paddingBottom: 36 }}>
@@ -635,7 +634,7 @@ const F1Dashboard = () => {
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8, flexShrink: 0 }}>
                 <div>
                   <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, letterSpacing: 3, color: "#e8001d", marginBottom: 2 }}>VICTORY PROBABILITY</div>
-                  <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 8, color: "#333" }}>MODEL: LIGHTGBM v5 · MAE 1.33</div>
+                  <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 8, color: "#333" }}>MODEL: LIGHTGBM v5 · MAE 1.31</div>
                 </div>
                 <span style={{ fontFamily: "'Share Tech Mono'", fontSize: 8, color: "#333" }}>{withComment}/{results.length}</span>
               </div>
