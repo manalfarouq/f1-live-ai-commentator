@@ -1,12 +1,12 @@
 # backend/app/routes/video_router.py
-from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile, File, Form
+import shutil
+import tempfile
 import uuid
-from app.services.video_service import (
-    sauvegarder_video,
-    extraire_frames,
-    analyser_frame,
-    configurer_quota,
-)
+from pathlib import Path
+
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
+
+from app.services.video_service import RythmeCommentaires, analyser_frame, extraire_frames
 
 router = APIRouter(prefix="/video", tags=["Video"])
 jobs   = {}
@@ -16,7 +16,7 @@ jobs   = {}
 async def analyze(
     background_tasks: BackgroundTasks,
     file      : UploadFile = File(...),
-    intervalle: int        = Form(2),
+    intervalle: int        = Form(2, ge=1),
 ):
     job_id  = str(uuid.uuid4())[:8]
     contenu = await file.read()
@@ -33,10 +33,13 @@ async def status(job_id: str):
 
 
 def _analyser(job_id: str, contenu: bytes, nom: str, intervalle: int):
+    # Un dossier par analyse : deux vidéos ne peuvent pas écraser leurs images
+    dossier = tempfile.mkdtemp(prefix=f"f1_{job_id}_")
     try:
-        chemin = sauvegarder_video(contenu, nom)
-        frames = extraire_frames(chemin, intervalle)
-        configurer_quota(len(frames))
+        chemin = Path(dossier) / f"video{Path(nom or '').suffix}"
+        chemin.write_bytes(contenu)
+        frames = extraire_frames(str(chemin), dossier, intervalle)
+        rythme = RythmeCommentaires(len(frames))
 
         duree_totale   = len(frames) * intervalle
         total_laps_est = max(1, duree_totale // 90)
@@ -52,6 +55,7 @@ def _analyser(job_id: str, contenu: bytes, nom: str, intervalle: int):
                 frame      = item["frame"],
                 lap        = lap_estime,
                 total_laps = total_laps_est,
+                rythme     = rythme,
             )
             resultat["timestamp"] = item["timestamp"]
 
@@ -72,3 +76,6 @@ def _analyser(job_id: str, contenu: bytes, nom: str, intervalle: int):
 
     except Exception as e:
         jobs[job_id] = {"status": "erreur", "erreur": str(e), "message": str(e)}
+
+    finally:
+        shutil.rmtree(dossier, ignore_errors=True)
