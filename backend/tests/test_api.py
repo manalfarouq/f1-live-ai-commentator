@@ -39,7 +39,7 @@ CLASSEMENT = [
 def capture(monkeypatch):
     """Remplace EasyOCR et YOLO, trop lourds pour les tests."""
     monkeypatch.setattr(screenshot, "extract_text_from_image", lambda chemin: CLASSEMENT)
-    monkeypatch.setattr(screenshot, "detect_row_indicators", lambda chemin: {2: "fastest_lap"})
+    monkeypatch.setattr(screenshot, "detect_row_indicators", lambda chemin: [(90, "fastest_lap")])
     return {"file": ("../../capture.png", IMAGE, "image/png")}
 
 
