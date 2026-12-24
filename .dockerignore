@@ -21,3 +21,7 @@ docker-compose.yml
 .pytest_cache
 .coverage
 htmlcov
+data
+notebooks
+frontend
+models/*.png
