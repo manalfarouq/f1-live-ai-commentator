@@ -1,111 +1,51 @@
-# backend/app/routes/prediction_router.py
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
-from ..schemas.prediction_schema import PredictRequest, PredictResponse
-from ..services.ml_service import ml_service
-from ..services.llm_service import generate_commentary
+from fastapi import APIRouter
+from pydantic import Field
+
+from app.schemas.prediction_schema import PredictRequest, PredictResponse
+from app.services.llm_service import generate_commentary
+from app.services.ml_service import MODEL_VERSION, metrics, predict
 
 router = APIRouter(tags=["Predictions"])
 
 
 @router.post("/predict", response_model=PredictResponse)
-def predict_winner(request: PredictRequest):
-    """
-    Prédire la position finale d'un pilote F1
-
-    - **Grid**: Position de départ (1-24)
-    - **Rain**: Pluie (0=sec, 1=pluie)
-    - **Round**: Numéro de la course dans la saison
-    - **Season**: Année
-    - **DriverID**: ID du pilote
-    - **ConstructorName**: Nom de l'écurie
-    - **CircuitID**: ID du circuit
-    - **lap** *(optionnel)*: Tour actuel (défaut: 1)
-    - **total_laps** *(optionnel)*: Nombre total de tours (défaut: 58)
-    - **current_position** *(optionnel)*: Position actuelle en course
-    """
-    try:
-        data = request.model_dump()
-
-        result = ml_service.predict(data)
-
-        winner = result["prediction"] == 1
-        probability = result["probability"]
-        position = result.get("position_predite", "?")
-
-        if winner:
-            prediction_text = f"{request.DriverID} a de fortes chances de gagner à {request.CircuitID}"
-        else:
-            prediction_text = f"{request.DriverID} devrait terminer {position}ème à {request.CircuitID}"
-
-        return PredictResponse(
-            winner=winner,
-            probability=round(probability, 2),
-            prediction=prediction_text,
-            driver=request.DriverID,
-            circuit=request.CircuitID,
-            position_predite=result.get("position_predite"),
-            position_exacte=result.get("position_exacte"),
-        )
-
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Erreur lors de la prédiction: {str(e)}")
+def predict_position(request: PredictRequest):
+    """Position à l'arrivée et probabilité de victoire d'un pilote."""
+    resultat = predict(request.model_dump())
+    position = resultat["position_predite"]
+    rang = "1er" if position == 1 else f"{position}ème"
+    return PredictResponse(
+        driver=request.DriverID,
+        circuit=request.CircuitID,
+        prediction=f"{request.DriverID} devrait terminer {rang} à {request.CircuitID}",
+        **resultat,
+    )
 
 
 @router.get("/model-info")
 def get_model_info():
-    """Informations sur le modèle chargé"""
-    from ..services.ml_service import feature_cols
-    return {
-        "model_type": type(ml_service.model).__name__ if ml_service.model else "Non chargé",
-        "model_loaded": ml_service.model is not None,
-        "model_version": "v5",
-        "mae": 1.31,
-        "r2": 0.859,
-        "nb_features": len(feature_cols),
-        "features": feature_cols,
-    }
+    """Version du modèle et ses mesures sur des courses jamais vues."""
+    return {"model_type": "LightGBM", "model_version": MODEL_VERSION, **metrics()}
+
 
 @router.post("/predict-top3")
-def predict_top3(requests: list[PredictRequest]):
-    """
-    Prédire le Top 3 et générer un commentaire IA.
-    Envoyez exactement 3 pilotes.
-    """
-    try:
-        if len(requests) < 3:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Il faut exactement 3 pilotes. Reçu: {len(requests)}"
-            )
-
-        predictions = []
-        for req in requests[:3]:  # on prend les 3 premiers
-            data = req.model_dump()
-            result = ml_service.predict(data)
-            predictions.append({
-                "driver"          : req.DriverID,
-                "circuit"         : req.CircuitID,
-                "constructor"     : req.ConstructorName,
-                "probability"     : result["probability"],
-                "position_predite": result.get("position_predite"),
-                "grid"            : req.Grid,
-            })
-
-        predictions.sort(key=lambda x: x["probability"], reverse=True)
-
-        top3 = predictions[:3]
-        for i, pred in enumerate(top3, 1):
-            pred["position"] = i
-
-        commentary = generate_commentary(top3)
-
-        return {
-            "top3"      : top3,
-            "commentary": commentary,
+def predict_top3(pilotes: Annotated[list[PredictRequest], Field(min_length=3, max_length=20)]):
+    """Les trois pilotes les mieux placés pour gagner, avec un commentaire."""
+    predictions = [
+        {
+            "driver": pilote.DriverID,
+            "circuit": pilote.CircuitID,
+            "team": pilote.ConstructorName,
+            "grid": pilote.Grid,
+            "probability": resultat["probability"],
+            "position_predite": resultat["position_predite"],
         }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Erreur lors de la prédiction: {str(e)}")
+        for pilote in pilotes
+        for resultat in [predict(pilote.model_dump())]
+    ]
+    top3 = sorted(predictions, key=lambda p: p["probability"], reverse=True)[:3]
+    for rang, prediction in enumerate(top3, 1):
+        prediction["position"] = rang
+    return {"top3": top3, "commentary": generate_commentary(top3)}

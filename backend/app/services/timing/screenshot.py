@@ -1,6 +1,5 @@
 # backend/app/services/timing/screenshot.py
 
-from typing import Dict
 
 from .driver_parser import parse_driver_data
 from .indicator_detector import detect_row_indicators
@@ -8,7 +7,7 @@ from .lap_parser import extract_lap_info
 from .ocr_extractor import extract_text_from_image
 
 
-def get_f1_data(image_path: str) -> Dict:
+def get_f1_data(image_path: str) -> dict:
     """
     Fonction principale - Orchestre toutes les extractions F1
     """
@@ -21,7 +20,7 @@ def get_f1_data(image_path: str) -> Dict:
     }
 
 
-def save_data_to_dict(f1_data: Dict) -> Dict:
+def save_data_to_dict(f1_data: dict) -> dict:
     """
     Transforme en dictionnaire structuré pour l'API
     Injecte les indicateurs dans les données de chaque pilote

@@ -1,7 +1,6 @@
 # backend/app/services/timing/driver_parser.py
 
 import re
-from typing import List, Dict
 
 from .team_mapper import get_team_from_ocr_text, load_team_mapping_from_env
 
@@ -55,7 +54,7 @@ def fix_interval(interval: str) -> str:
     return interval
 
 
-def parse_driver_data(ocr_results: List) -> List[Dict]:
+def parse_driver_data(ocr_results: list) -> list[dict]:
     sorted_results = sorted(ocr_results, key=lambda x: x[0][0][1])
 
     drivers_dict     = {}

@@ -1,5 +1,3 @@
-# backend/app/services/video_service.py
-
 import math
 from pathlib import Path
 
@@ -52,75 +50,64 @@ def extraire_frames(chemin_video: str, dossier: str, intervalle_secondes: int = 
     return frames
 
 
-def _commenter(rythme, drivers, top3, events, prediction, lap_reel, total_laps) -> None:
+def _predire(position: int | None, lap: int, total_laps: int) -> dict:
+    return predict({"current_position": position or 1, "lap": lap, "total_laps": total_laps})
+
+
+def _commenter(rythme, drivers, top3, events, prediction, lap, total_laps) -> None:
     """Demande à Gemini un commentaire de course et un commentaire appuyé sur le règlement."""
-    if top3:
-        predictions_list = [
-            {
-                "driver":      p.get("name", p.get("code", "?")),
-                "team":        p.get("team", ""),
-                "position":    p.get("position", i+1),
-                "probability": prediction.get("probability", 50) if i == 0 else max(prediction.get("probability", 50) - (i*15), 5),
-            }
-            for i, p in enumerate(top3)
-        ]
-    else:
-        predictions_list = [
-            {"driver": "P1", "team": "", "position": 1, "probability": prediction.get("probability", 50)},
-            {"driver": "P2", "team": "", "position": 2, "probability": 30},
-            {"driver": "P3", "team": "", "position": 3, "probability": 20},
-        ]
-
+    pilotes = [
+        {
+            "driver": pilote["name"],
+            "team": pilote.get("team", ""),
+            "probability": _predire(pilote["position"], lap, total_laps)["probability"],
+        }
+        for pilote in top3
+    ]
     rythme.llm = generate_commentary(
-        predictions_list,
-        lap=lap_reel,
+        pilotes,
+        lap=lap,
         total_laps=total_laps,
-        position_predite=prediction.get("position_predite", 10),
-        probability=prediction.get("probability", 50),
-        yolo_events=events,  # Pour passer les events YOLO au LLM en contexte
+        position_predite=prediction["position_predite"],
+        probability=prediction["probability"],
+        yolo_events=events,
     )
-
-    rag_data = {
-        "event"      : events[0] if events else "race",
-        "lap"        : lap_reel,
-        "total_laps" : total_laps,
-        "predictions": prediction,
-        "drivers"    : drivers,
-    }
-    rythme.rag = generer_commentaire(rag_data, persona="journaliste")["commentaire"]
+    rythme.rag = generer_commentaire(
+        {
+            "event": events[0] if events else "race",
+            "lap": lap,
+            "total_laps": total_laps,
+            "predictions": prediction,
+            "drivers": drivers,
+        },
+        persona="journaliste",
+    )["commentaire"]
 
 
 def analyser_frame(frame: str, lap: int, total_laps: int, rythme: RythmeCommentaires) -> dict:
-    # 1. Vision OCR + YOLO
-    vision     = vision_analyser_frame(frame)
-    drivers    = vision.get("drivers", [])
-    indicators = vision.get("indicators", {})
-    events     = vision.get("events", [])
-    top3       = vision.get("top3", [])
-    lap_info   = vision.get("lap_info", {})
-    lap_reel   = lap_info.get("current_lap") or lap
+    """Lit une image, prédit le résultat du pilote de tête et le commente.
 
-    # 2. ML prédiction
-    race_data = {
-        "lap"             : lap_reel + 1,
-        "total_laps"      : total_laps,
-        "current_position": drivers[0]["position"] if drivers else 1,
-        "drivers"         : drivers,
-        "indicators"      : indicators,
-    }
-    prediction = predict(race_data)
+    `lap` et `total_laps` sont des estimations : le tour lu à l'écran passe avant.
+    """
+    vision = vision_analyser_frame(frame)
+    drivers = vision.get("drivers", [])
+    events = vision.get("events", [])
+    lap_info = vision.get("lap_info") or {}
+    lap = lap_info.get("current_lap") or lap
+    total_laps = max(lap_info.get("total_laps") or total_laps, lap)
 
-    # 3. Commentaires Gemini, à intervalle régulier
+    prediction = _predire(drivers[0]["position"] if drivers else None, lap, total_laps)
     if rythme.a_commenter():
-        _commenter(rythme, drivers, top3, events, prediction, lap_reel, total_laps)
+        _commenter(rythme, drivers, vision.get("top3", []), events, prediction, lap, total_laps)
 
     return {
-        "lap"           : lap_reel,
-        "drivers"       : drivers,
-        "indicators"    : indicators,
-        "events"        : events,
-        "prediction"    : prediction,
+        "lap": lap,
+        "total_laps": total_laps,
+        "drivers": drivers,
+        "indicators": vision.get("indicators", {}),
+        "events": events,
+        "prediction": prediction,
         "commentary_llm": rythme.llm,
         "commentary_rag": rythme.rag,
-        "timestamp"     : 0,
+        "timestamp": 0,
     }

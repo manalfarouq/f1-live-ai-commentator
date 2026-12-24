@@ -537,7 +537,7 @@ const F1Dashboard = () => {
                   <span style={{ fontFamily: "'Orbitron'", fontWeight: 900, fontSize: 18, color: "#ffd700" }}>P{currentResult.prediction?.position_predite ?? "—"}</span>
                 </div>
                 <div>
-                  <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 10, color: "#888" }}>{currentResult.prediction?.probability?.toFixed(1)}% CONF.</div>
+                  <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 10, color: "#888" }}>{currentResult.prediction?.probability?.toFixed(1)}% WIN</div>
                   <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, color: "#444", marginTop: 2 }}>≈ {currentResult.prediction?.position_exacte?.toFixed(2)}</div>
                   <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, color: "#333", marginTop: 1 }}>T={currentResult.timestamp}s</div>
                 </div>
@@ -597,7 +597,7 @@ const F1Dashboard = () => {
               <div style={{ position: "absolute", top: 12, left: 12, background: "rgba(0,0,0,.82)", border: "1px solid #222", padding: "7px 11px", backdropFilter: "blur(4px)" }}>
                 <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 8, color: "#555", letterSpacing: 2, marginBottom: 2 }}>ANALYZED DRIVER</div>
                 <div style={{ fontFamily: "'Rajdhani'", fontSize: 15, fontWeight: 700, color: "#fff" }}>{currentResult.drivers?.[0]?.name ?? "RACE ANALYSIS"}</div>
-                <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, color: "#666", marginTop: 2 }}>PREDICTED P{currentResult.prediction?.position_predite} · {currentResult.prediction?.probability?.toFixed(1)}% CONF.</div>
+                <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, color: "#666", marginTop: 2 }}>PREDICTED P{currentResult.prediction?.position_predite} · {currentResult.prediction?.probability?.toFixed(1)}% WIN</div>
               </div>
             )}
             {phase === PHASE_STATES.ERROR && (
@@ -634,7 +634,7 @@ const F1Dashboard = () => {
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8, flexShrink: 0 }}>
                 <div>
                   <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 9, letterSpacing: 3, color: "#e8001d", marginBottom: 2 }}>VICTORY PROBABILITY</div>
-                  <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 8, color: "#333" }}>MODEL: LIGHTGBM v5 · MAE 1.31</div>
+                  <div style={{ fontFamily: "'Share Tech Mono'", fontSize: 8, color: "#333" }}>MODEL: LIGHTGBM v6</div>
                 </div>
                 <span style={{ fontFamily: "'Share Tech Mono'", fontSize: 8, color: "#333" }}>{withComment}/{results.length}</span>
               </div>

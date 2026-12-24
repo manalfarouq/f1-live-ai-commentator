@@ -1,8 +1,11 @@
 # backend/app/services/llm_service.py
+import logging
+
 from google import genai
-from google.api_core.exceptions import ResourceExhausted
+
 from app.core.config import settings
 
+logger = logging.getLogger("f1.llm")
 client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
 _fallback_idx = 0
@@ -24,10 +27,10 @@ def _fallback_contextuel(predictions_list, lap, position_predite, probability, y
     event_str = EVENT_LABELS.get(yolo_events[0], "") if yolo_events else ""
 
     templates = [
-        f"{leader} maintient sa position — le modèle ML prédit P{position_predite} avec {probability:.0f}% de confiance, la course est loin d'être terminée !",
+        f"{leader} maintient sa position — le modèle prévoit une arrivée en P{position_predite} et {probability:.0f}% de chances de victoire, la course est loin d'être terminée !",
         f"Tour {lap} — tension maximale ! L'IA prédit une finition en P{position_predite}, {leader} doit gérer la pression.",
         f"{event_str + ' — ' if event_str else ''}{leader} en tête mais le classement peut tout basculer selon la stratégie.",
-        f"Le modèle ML donne P{position_predite} à {probability:.0f}% — {leader} joue sa course sur ce tour crucial !",
+        f"{probability:.0f}% de chances de victoire selon le modèle — {leader} joue sa course sur ce tour crucial !",
     ]
     global _fallback_idx
     result = templates[_fallback_idx % len(templates)]
@@ -53,10 +56,10 @@ def generate_commentary(
         team     = p.get("team", "")
         prob     = p.get("probability", 0)
         team_str = f" ({team})" if team else ""
-        top3_lines += f"  {medals[i]} : {driver}{team_str} — {prob:.1f}%\n"
+        top3_lines += f"  {medals[i]} : {driver}{team_str} — {prob:.1f}% de chances de victoire\n"
 
     lap_str = f"Tour {lap}/{total_laps}" if lap and total_laps else "Début de course"
-    ml_str  = f"Position {position_predite} ({probability:.1f}% de confiance)" if position_predite else "N/A"
+    ml_str  = f"arrivée en position {position_predite}, {probability:.1f}% de chances de victoire" if position_predite else "N/A"
 
     # ── Contexte YOLO events
     events_str = ""
@@ -89,12 +92,9 @@ CONSIGNES STRICTES :
         )
         result = response.text.strip()
 
-    except ResourceExhausted:
-        print("[LLM] Quota Gemini atteint — fallback contextuel")
-        result = _fallback_contextuel(predictions_list, lap, position_predite, probability, yolo_events)
-
     except Exception as e:
-        print(f"[LLM] Erreur : {e}")
+        # Quota atteint, réseau coupé : la course continue avec un commentaire préparé
+        logger.warning("Gemini indisponible : %s", type(e).__name__)
         result = _fallback_contextuel(predictions_list, lap, position_predite, probability, yolo_events)
 
     return result

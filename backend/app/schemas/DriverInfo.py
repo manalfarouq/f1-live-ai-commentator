@@ -1,8 +1,8 @@
 from pydantic import BaseModel
-from typing import Optional
+
 
 class DriverInfo(BaseModel):
-    name    : str
+    name: str
     position: int
-    gap     : str
-    tyre    : Optional[str] = "unknown"
+    gap: str
+    tyre: str | None = "unknown"

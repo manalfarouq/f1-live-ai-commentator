@@ -1,8 +1,8 @@
 # backend/app/services/timing/ocr_extractor.py
 
+
 import cv2
 import easyocr
-from typing import List
 
 reader = None
 
@@ -13,7 +13,7 @@ def init_reader():
         reader = easyocr.Reader(['en'], gpu=False)
     return reader
 
-def extract_text_from_image(image_path: str) -> List:
+def extract_text_from_image(image_path: str) -> list:
     """
     Extrait tout le texte d'une image F1
     """

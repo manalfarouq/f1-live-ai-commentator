@@ -1,6 +1,5 @@
 """Découpage du règlement avant indexation."""
 import pytest
-
 from app.services.rag.indexer import decouper
 
 

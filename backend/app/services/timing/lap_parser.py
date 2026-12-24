@@ -1,10 +1,9 @@
 # backend/app/services/timing/lap_parser.py
 
 import re
-from typing import List, Dict, Optional
 
 
-def extract_lap_info(ocr_results: List) -> Optional[Dict]:
+def extract_lap_info(ocr_results: list) -> dict | None:
     """
     Extrait les informations de tour depuis les résultats OCR.
 
@@ -57,7 +56,7 @@ def extract_lap_info(ocr_results: List) -> Optional[Dict]:
     return None
 
 
-def _build(current: int, total: int) -> Dict:
+def _build(current: int, total: int) -> dict:
     return {
         "current_lap"        : current,
         "total_laps"         : total,

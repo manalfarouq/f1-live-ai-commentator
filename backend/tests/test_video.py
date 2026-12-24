@@ -6,7 +6,6 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pytest
-
 from app.services import video_service
 from app.services.video_service import RythmeCommentaires
 
@@ -55,8 +54,11 @@ def test_deux_videos_en_parallele(analyse, tmp_path):
     taches = []
     for nom, contenu in videos.items():
         video_router.jobs[nom] = {"status": "en cours", "resultats": []}
+        dossier = tmp_path / nom
+        dossier.mkdir()
+        (dossier / "course.avi").write_bytes(contenu)
         tache = threading.Thread(
-            target=video_router._analyser, args=(nom, contenu, "course.avi", 2)
+            target=video_router._analyser, args=(nom, dossier / "course.avi", 2)
         )
         tache.start()
         taches.append(tache)
@@ -72,6 +74,19 @@ def test_deux_videos_en_parallele(analyse, tmp_path):
 
     assert len(analyse) == 2
     assert not any(dossier.exists() for dossier in analyse)
+
+
+def test_le_tour_lu_a_l_ecran_passe_avant_l_estimation(monkeypatch):
+    pilote = {"position": 1, "code": "VER", "name": "VER", "team": ""}
+    monkeypatch.setattr(
+        video_service,
+        "vision_analyser_frame",
+        lambda chemin: {"drivers": [pilote], "lap_info": {"current_lap": 23, "total_laps": 58}},
+    )
+    rythme = RythmeCommentaires(1)
+    rythme.compteur = 1  # pas de commentaire pour cette image
+    resultat = video_service.analyser_frame("x.jpg", lap=1, total_laps=1, rythme=rythme)
+    assert (resultat["lap"], resultat["total_laps"]) == (23, 58)
 
 
 @pytest.mark.parametrize("nb_frames, appels", [(3, 1), (40, 8), (400, 8)])
