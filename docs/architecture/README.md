@@ -14,7 +14,7 @@ Contour violet : modèles et LLM. Bleu : services. Vert : données. Tirets : él
   <img src="container-light.svg" alt="L'utilisateur envoie une vidéo ou une question depuis le tableau de bord React. L'API FastAPI lit l'image avec EasyOCR et YOLOv8, prédit avec LightGBM, cherche des extraits du règlement dans ChromaDB, demande le commentaire à Gemini en HTTPS et enregistre les classements dans PostgreSQL.">
 </picture>
 
-ChromaDB et les trois modèles tournent dans le processus de l'API. Seul Gemini est externe.
+ChromaDB et les trois modèles sont des composants de l'API, pas des conteneurs : ils tournent dans son processus. Seul Gemini est externe.
 
 ## Entraînement et analyse
 
