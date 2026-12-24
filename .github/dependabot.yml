@@ -9,3 +9,17 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: ci
+
+  # Bibliothèques Python : une seule pull request pour les correctifs de sécurité,
+  # et pas de mise à jour de version automatique (limite à 0).
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    groups:
+      securite:
+        applies-to: security-updates
+        patterns: ["*"]
+    commit-message:
+      prefix: build
