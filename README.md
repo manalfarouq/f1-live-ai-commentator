@@ -6,13 +6,13 @@
 
 [![Python](https://img.shields.io/badge/Python-3.11+-3776ab?style=flat-square&logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/React-18+-61dafb?style=flat-square&logo=react&logoColor=black)](https://reactjs.org)
+[![React](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=black)](https://reactjs.org)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ed?style=flat-square&logo=docker&logoColor=white)](https://docker.com)
-[![LightGBM](https://img.shields.io/badge/LightGBM-v5-brightgreen?style=flat-square)](https://lightgbm.readthedocs.io)
+[![LightGBM](https://img.shields.io/badge/LightGBM-v6-brightgreen?style=flat-square)](https://lightgbm.readthedocs.io)
 [![Gemini](https://img.shields.io/badge/Gemini-2.5%20Flash-4285f4?style=flat-square&logo=google&logoColor=white)](https://ai.google.dev)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
 
-**Système d'analyse de course F1 en temps réel combinant Vision par Ordinateur, Machine Learning et Commentaires LLM multi-agents avec RAG.**
+**Analyse d'une vidéo de course de F1 : lecture du classement à l'écran, prédiction du résultat et commentaires générés, appuyés sur le règlement.**
 
 [🚀 Démarrage rapide](#-démarrage-rapide) · [📖 Documentation API](#-documentation-api) · [🧠 Modèle ML](#-modèle-ml) · [🏗️ Architecture](#️-architecture)
 
@@ -38,7 +38,7 @@
 
 ## 🎯 Vue d'ensemble
 
-**F1 Live AI Commentator** est un système d'intelligence artificielle de bout en bout qui analyse les courses de Formule 1 en temps réel. Il combine plusieurs briques IA pour produire des commentaires intelligents et des prédictions de résultats.
+**F1 Live AI Commentator** analyse une vidéo de course de Formule 1 : il lit le classement à l'écran, prédit le résultat et commente la course.
 
 ### Ce que fait le système
 
@@ -46,8 +46,8 @@
 |-------|-------------|
 | 👁️ **Voir** | YOLOv8 détecte les drapeaux, accidents et arrêts aux stands depuis la vidéo |
 | 📊 **Comprendre** | OCR extrait les positions, temps au tour et écarts depuis les graphiques TV |
-| 🤖 **Prédire** | Modèle LightGBM entraîné sur 26 saisons prédit le Top 3 |
-| 🗣️ **Commenter** | 4 agents LLM génèrent des commentaires depuis 4 perspectives différentes |
+| 🤖 **Prédire** | Deux modèles LightGBM entraînés sur 24 saisons prédisent la position à l'arrivée et la probabilité de victoire |
+| 🗣️ **Commenter** | Un LLM commente la course dans quatre styles différents |
 | 📚 **Expliquer** | RAG sur le règlement F1 2025 répond aux questions des utilisateurs |
 
 ---
@@ -60,14 +60,13 @@
 - Suivi des arrêts aux stands et détection d'incidents
 
 ### 🤖 Machine Learning
-- Prédiction de position finale avec **MAE = 1.31** et **R² = 0.86**
-- Entraîné sur **26 saisons** de données F1 (1998–2023)
-- 3 modèles comparés : LightGBM ✅, XGBoost, Random Forest
-- **43 features** incluant rythme, position, stratégie pit-stop
+- Position à l'arrivée : erreur moyenne de **1,67 place**, contre 1,70 si chacun gardait sa position
+- Entraîné sur **24 saisons** (1996 à 2019), testé sur 2022 et 2023
+- Seulement des données connues pendant la course : aucun résultat futur
 
-### 🗣️ Commentaires IA multi-agents
+### 🗣️ Commentaires générés
 - **4 personas** : Journaliste, Professeur, Ingénieur, Fan
-- Génération en temps réel via **Gemini 2.5 Flash**
+- Textes écrits par **Gemini 2.5 Flash**, avec un texte de secours s'il ne répond pas
 - 8 appels Gemini au maximum par vidéo et par type de commentaire
 
 ### 📚 Chat RAG (Règlement F1)
@@ -75,8 +74,8 @@
 - Recherche sémantique via **ChromaDB** + embeddings `all-MiniLM-L6-v2`
 - Réponses contextuelles en 2–4 phrases
 
-### 🖥️ Interface temps réel
-- Dashboard React avec mise à jour live
+### 🖥️ Interface
+- Tableau de bord React, mis à jour pendant l'analyse de la vidéo
 - Timeline interactive par tour
 - Graphique d'évolution de probabilité de victoire
 
@@ -84,28 +83,18 @@
 
 ## 🏗️ Architecture
 
+```mermaid
+flowchart LR
+    UI[Tableau de bord React] -->|vidéo ou question| API[API FastAPI]
+    API --> V[Lecture de l'image<br/>EasyOCR et YOLOv8]
+    V -->|positions, tour, drapeaux| ML[LightGBM<br/>arrivée et victoire]
+    ML --> C[Commentaire<br/>Gemini 2.5 Flash]
+    R[(Règlement F1<br/>ChromaDB)] --> C
+    C --> API
+    API <--> DB[(PostgreSQL)]
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    FRONTEND (React)                      │
-│         Dashboard · Chat RAG · Timeline · Charts         │
-└─────────────────────────┬───────────────────────────────┘
-                          │ HTTP REST
-┌─────────────────────────▼───────────────────────────────┐
-│                   BACKEND (FastAPI)                      │
-│  /predict  /rag/chat  /rag/commentary  /video/analyze    │
-└──────┬──────────┬──────────────┬───────────────┬────────┘
-       │          │              │               │
-┌──────▼──┐  ┌────▼────┐  ┌─────▼──────┐  ┌────▼───────┐
-│  ML     │  │  RAG    │  │  LLM       │  │  Vision    │
-│ Service │  │ Service │  │  Service   │  │  Service   │
-│LightGBM │  │ChromaDB │  │Gemini 2.5  │  │YOLOv8+OCR  │
-└─────────┘  └────┬────┘  └────────────┘  └────────────┘
-                  │
-            ┌─────▼─────┐
-            │ PDF F1    │
-            │ Règlement │
-            └───────────┘
-```
+
+Les choix importants sont expliqués dans [docs/adr](docs/adr).
 
 ---
 
@@ -114,11 +103,11 @@
 | Composant | Technologie | Rôle |
 |-----------|-------------|------|
 | **Backend** | FastAPI 0.110+ | API REST |
-| **ML** | LightGBM, XGBoost, scikit-learn | Prédiction de position |
+| **ML** | LightGBM | Prédiction de position |
 | **LLM** | Gemini 2.5 Flash | Génération de commentaires |
 | **RAG** | ChromaDB + SentenceTransformers | Base de connaissances F1 |
 | **Vision** | YOLOv8 + EasyOCR | Analyse vidéo |
-| **Frontend** | React 18 + Vite | Interface utilisateur |
+| **Frontend** | React + Vite | Interface utilisateur |
 | **Base de données** | PostgreSQL 15 | Stockage données course |
 | **Conteneurisation** | Docker Compose | Déploiement |
 
@@ -129,6 +118,7 @@
 ### Prérequis
 
 - Docker & Docker Compose
+- Environ 10 Go d'espace disque pour l'image de l'API (PyTorch)
 - Clé API Gemini ([obtenir ici](https://ai.google.dev))
 - Python 3.11+ (pour le développement local)
 
@@ -141,13 +131,13 @@ cd f1-live-ai-commentator
 
 # 2. Configurer les variables d'environnement
 cp .env.example .env
-# Remplir GEMINI_API_KEY dans .env
+# Remplir GEMINI_API_KEY et changer le mot de passe dans .env
 
 # 3. Déposer le PDF du règlement F1
 # → data/rag/f1_regles.pdf
 
 # 4. Lancer tous les services
-docker compose up
+docker compose up --build
 
 # 5. Accéder à l'application
 # Frontend  : http://localhost:3000
@@ -176,6 +166,7 @@ npm run dev
 f1-live-ai-commentator/
 │
 ├── backend/
+│   ├── training/train_model.py        # Entraînement et mesure des modèles
 │   ├── app/
 │   │   ├── core/
 │   │   │   ├── config.py              # Settings Pydantic
@@ -187,6 +178,7 @@ f1-live-ai-commentator/
 │   │   │   ├── f1_data_router.py      # POST /f1-data/extract
 │   │   │   └── video_router.py        # POST /video/analyze
 │   │   ├── services/
+│   │   │   ├── features.py            # Variables du modèle
 │   │   │   ├── ml_service.py          # Prédiction LightGBM
 │   │   │   ├── llm_service.py         # Génération Gemini
 │   │   │   ├── vision_service.py      # YOLOv8 + OCR
@@ -209,15 +201,16 @@ f1-live-ai-commentator/
 │   │   ├── f1_regles.pdf              # Règlement F1 (à déposer)
 │   │   └── chroma_db/                 # Base vectorielle (auto-générée)
 │   └── processed/
-│       └── training_dataset.csv       # Données d'entraînement
+│       └── training_dataset_v2.csv      # Données d'entraînement
 │
 ├── models/
-│   ├── f1_model_position_v5.pkl       # Modèle LightGBM v5
-│   ├── feature_names_v5.pkl           # Noms des 43 features
+│   ├── f1_position_v6.txt             # Position à l'arrivée
+│   ├── f1_victoire_v6.txt             # Probabilité de victoire
+│   ├── metrics_v6.json                # Mesures des deux modèles
 │   └── yolo_f1_indicators.pt          # Détection des drapeaux et indicateurs
 │
-├── notebooks/
-│   └── train_model1.ipynb             # Entraînement et comparaison
+├── notebooks/                         # Exploration et ancien modèle v5
+├── docs/adr/                          # Décisions techniques
 │
 ├── docker-compose.yml
 ├── .env.example
@@ -228,55 +221,42 @@ f1-live-ai-commentator/
 
 ## 🧠 Modèle ML
 
-### Problème
-
-Prédire la **position finale** d'un pilote à chaque tour de course (régression), puis convertir en probabilité de **Top 3** (classification avec seuil optimal).
+Le modèle prédit, à chaque tour, la **position à l'arrivée** d'un pilote. Un deuxième modèle donne sa **probabilité de victoire**.
 
 ### Données
 
-| Caractéristique | Valeur |
-|-----------------|--------|
-| Source | Ergast API + OpenF1 |
-| Période | 1998 – 2023 (26 saisons) |
-| Courses | 10 398 |
-| Split | Train ≤ 2019 / Val 2020–2021 / Test ≥ 2022 |
-
-> ⚠️ **Split temporel** — on ne mélange jamais les années pour éviter le data leakage. Un modèle entraîné sur 2022 et évalué sur 2019 serait de la triche.
-
-### Features (43 au total)
-
-| Catégorie | Features |
-|-----------|----------|
-| **Rythme** | `lap_time_delta`, `pace_vs_best`, `consistency`, `pace_gap_to_leader` |
-| **Position** | `current_position`, `position_momentum`, `overtake_opportunity`, `late_top5` |
-| **Course** | `race_progress_pct`, `is_early_race`, `is_mid_race`, `is_late_race`, `laps_remaining` |
-| **Stratégie** | `nb_pit_stops`, `has_pitted`, `pit_frequency`, `recovery_potential` |
-
-### Sample Weights
-
-Pour que le modèle accorde plus d'importance aux informations de fin de course :
-
-```
-poids = (1.0 + 2.0 × race_progress_pct) × bonus_top3
-```
-
-- Tour 1/60  → poids ≈ 1.0
-- Tour 60/60 → poids ≈ 3.0
-- Pilote Top 3 → ×2 supplémentaire
+| | |
+|---|---|
+| Source | Données publiques Ergast (résultats, tours, qualifications) |
+| Entraînement | 1996 à 2019 |
+| Test | 2022 et 2023, 34 courses jamais vues |
+| Variables | tour, nombre de tours, position actuelle, grille, arrêts aux stands |
 
 ### Résultats
 
-| Modèle | MAE ↓ | RMSE ↓ | R² ↑ |
-|--------|-------|--------|------|
-| **LightGBM v5** ✅ | **1.31** | — | **0.86** |
-| XGBoost | ~1.4 | — | ~0.84 |
-| Random Forest | ~1.6 | — | ~0.80 |
+Pour les pilotes qui terminent la course :
 
-> **MAE = 1.31** signifie que le modèle se trompe en moyenne de **1.31 place** sur la position finale. Mesuré dans `notebooks/train_model1.ipynb` sur les courses de 2022 et après, pour les pilotes qui terminent la course.
+| | MAE | R² | Début | Milieu | Fin |
+|---|---|---|---|---|---|
+| Référence : chacun garde sa position | 1,70 | 0,73 | 2,49 | 1,83 | **0,83** |
+| **Modèle v6** | **1,67** | **0,77** | **2,37** | **1,75** | 0,93 |
+| Modèle v6, grille inconnue (vidéo) | 1,68 | 0,77 | 2,39 | 1,79 | 0,91 |
 
-### Hyperparamètre tuning
+Une MAE de 1,67 veut dire que le modèle se trompe en moyenne de 1,67 place. Les trois dernières colonnes donnent cette erreur par tiers de course.
 
-Méthode : `RandomizedSearchCV` avec 30 itérations et cross-validation à 3 folds sur un sous-échantillon de 100 000 lignes (pour la rapidité), puis entraînement final sur l'intégralité du train set.
+**Le gain est faible.** La position actuelle dit déjà presque tout, surtout en fin de course. Pour désigner le vainqueur, le modèle est aussi précis que de miser sur le leader (score de Brier de 0,0203 dans les deux cas).
+
+**Pourquoi pas 1,31 ?** C'est le score que ce README donnait pour le modèle v5. Certaines de ses variables, comme les points au championnat, contenaient déjà le résultat de la course à prédire. [L'explication complète](docs/adr/0001-modele-sans-fuite-de-donnees.md).
+
+### Refaire les mesures
+
+Les données ne sont pas versionnées. Avec `training_dataset_v2.csv` :
+
+```bash
+uv run --group training python backend/training/train_model.py data/processed/training_dataset_v2.csv
+```
+
+Les modèles et `models/metrics_v6.json` sont recréés en quelques secondes.
 
 ---
 
@@ -323,8 +303,11 @@ Une fois le serveur lancé, la documentation interactive est disponible sur :
 | Méthode | Endpoint | Description |
 |---------|----------|-------------|
 | `POST` | `/predict` | Prédiction de position ML |
-| `GET` | `/model-info` | Modèle chargé et ses mesures |
+| `GET` | `/model-info` | Version du modèle et ses mesures |
+| `POST` | `/predict-top3` | Les trois favoris parmi plusieurs pilotes, commentés |
+| `GET` | `/health` | État de l'API et de la base |
 | `POST` | `/f1-data/extract` | Capture d'écran → classement, tour et indicateurs |
+| `POST` | `/f1-data/analyser-et-predire` | Capture d'écran → prédictions et commentaire |
 | `POST` | `/rag/commentary` | Commentaire live avec persona |
 | `POST` | `/rag/commentary/all` | Commentaires des 4 personas |
 | `POST` | `/rag/chat` | Question → RAG → réponse |
@@ -338,25 +321,23 @@ Une fois le serveur lancé, la documentation interactive est disponible sur :
 curl -X POST http://localhost:8001/predict \
   -H "Content-Type: application/json" \
   -d '{
-    "Grid": 2, "Rain": 0, "Round": 8, "Season": 2025,
     "DriverID": "leclerc", "ConstructorName": "Ferrari", "CircuitID": "monaco",
-    "lap": 42, "total_laps": 78, "current_position": 2
+    "Grid": 2, "lap": 42, "total_laps": 78, "current_position": 2, "nb_pit_stops": 1
   }'
 ```
 
 ```json
 {
-  "winner": false,
-  "probability": 62.4,
-  "prediction": "leclerc devrait terminer 8ème à monaco",
   "driver": "leclerc",
   "circuit": "monaco",
-  "position_predite": 8,
-  "position_exacte": 8.14
+  "probability": 18.6,
+  "position_predite": 2,
+  "position_exacte": 2.15,
+  "prediction": "leclerc devrait terminer 2ème à monaco"
 }
 ```
 
-> `probability` est un score de 0 à 100 calculé à partir de la position prédite, pas une probabilité statistique. Les champs non fournis (temps au tour, points, arrêts) prennent une valeur par défaut, ce qui réduit la précision.
+> `probability` est la probabilité de victoire, de 0 à 100. Le nom du pilote, son écurie et le circuit servent au commentaire, pas au calcul.
 
 ### Exemple : chat RAG
 
@@ -379,11 +360,21 @@ curl -X POST http://localhost:8001/rag/chat \
 
 ```bash
 uv run pytest                                    # API, RAG, vidéo
-uv run ruff check --select E4,E7,E9,F backend
+uv run ruff check backend
 cd frontend && npm run lint && npm run build
 ```
 
-Les tests utilisent le vrai modèle LightGBM et une base SQLite. Gemini, EasyOCR et YOLO sont simulés : aucune clé n'est nécessaire. GitHub Actions les lance à chaque pull request.
+51 tests couvrent 83 % du code du backend. Ils utilisent les vrais modèles LightGBM et une base SQLite. Gemini, EasyOCR et YOLO sont simulés : aucune clé n'est nécessaire. GitHub Actions les lance à chaque pull request.
+
+---
+
+## ⚠️ Limites
+
+- La justesse de la lecture à l'écran (EasyOCR et YOLO) n'a pas été mesurée. Une position mal lue donne une prédiction fausse.
+- La qualité des réponses sur le règlement n'a pas été mesurée non plus.
+- La course est analysée à partir d'une vidéo envoyée, pas d'un flux en direct.
+- L'API n'a pas d'authentification. Elle est prévue pour une démonstration en local.
+- Les analyses vidéo sont gardées en mémoire et perdues au redémarrage.
 
 ---
 
@@ -402,9 +393,12 @@ POSTGRES_PASSWORD=change_me
 POSTGRES_DB=f1_predictions
 DATABASE_URL=postgresql://f1user:change_me@db:5432/f1_predictions
 
-# RAG (chemins absolus dans Docker)
-F1_PDF_PATH=/app/data/rag/f1_regles.pdf
-CHROMA_DIR=/app/data/rag/chroma_db
+# Sites autorisés à appeler l'API
+CORS_ORIGINS=http://localhost:3000
+
+# Optionnel, avec leurs valeurs par défaut
+MAX_IMAGE_MB=10
+MAX_VIDEO_MB=500
 CHUNK_SIZE=500
 CHUNK_OVERLAP=80
 EMBED_MODEL=all-MiniLM-L6-v2
@@ -422,6 +416,9 @@ EMBED_MODEL=all-MiniLM-L6-v2
 
 ---
 
+## 📄 Licence
+
+[MIT](LICENSE)
 
 <div align="center">
 
