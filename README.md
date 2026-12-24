@@ -8,7 +8,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-18+-61dafb?style=flat-square&logo=react&logoColor=black)](https://reactjs.org)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ed?style=flat-square&logo=docker&logoColor=white)](https://docker.com)
-[![LightGBM](https://img.shields.io/badge/LightGBM-v2-brightgreen?style=flat-square)](https://lightgbm.readthedocs.io)
+[![LightGBM](https://img.shields.io/badge/LightGBM-v5-brightgreen?style=flat-square)](https://lightgbm.readthedocs.io)
 [![Gemini](https://img.shields.io/badge/Gemini-2.5%20Flash-4285f4?style=flat-square&logo=google&logoColor=white)](https://ai.google.dev)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
 
@@ -68,7 +68,7 @@
 ### 🗣️ Commentaires IA multi-agents
 - **4 personas** : Journaliste, Professeur, Ingénieur, Fan
 - Génération en temps réel via **Gemini 2.5 Flash**
-- Latence < 500ms par commentaire
+- 8 appels Gemini au maximum par vidéo et par type de commentaire
 
 ### 📚 Chat RAG (Règlement F1)
 - Base de connaissances vectorielle sur le règlement F1 2025
@@ -136,7 +136,7 @@
 
 ```bash
 # 1. Cloner le dépôt
-git clone https://github.com/yourusername/f1-live-ai-commentator.git
+git clone https://github.com/manalfarouq/f1-live-ai-commentator.git
 cd f1-live-ai-commentator
 
 # 2. Configurer les variables d'environnement
@@ -157,11 +157,10 @@ docker compose up
 ### Sans Docker (développement local)
 
 ```bash
-# Backend
+# Backend (PostgreSQL doit être lancé, avec son adresse dans DATABASE_URL)
+uv sync
 cd backend
-uv sync                          # ou pip install -r requirements.txt
-uv run python -c "from app.services.rag.indexer import indexer; indexer()"
-uvicorn app.main:app --reload --port 8001
+uv run uvicorn app.main:app --reload --port 8001
 
 # Frontend (autre terminal)
 cd frontend
@@ -177,25 +176,29 @@ npm run dev
 f1-live-ai-commentator/
 │
 ├── backend/
-│   └── app/
-│       ├── core/
-│       │   └── config.py              # Settings Pydantic
-│       ├── routes/
-│       │   ├── prediction_router.py   # POST /predict
-│       │   ├── commentary.py          # POST /rag/commentary
-│       │   ├── chat_router.py         # POST /chat
-│       │   └── video_router.py        # POST /video/analyze
-│       ├── services/
-│       │   ├── ml_service.py          # Prédiction LightGBM
-│       │   ├── llm_service.py         # Génération Gemini
-│       │   ├── vision_service.py      # YOLOv8 + OCR
-│       │   ├── video_service.py       # Pipeline vidéo
-│       │   └── rag/
-│       │       ├── indexer.py         # PDF → ChromaDB
-│       │       ├── retriever.py       # Recherche sémantique
-│       │       └── augment.py         # Génération avec contexte
-│       ├── schemas/                   # Modèles Pydantic
-│       └── main.py                    # Point d'entrée FastAPI
+│   ├── app/
+│   │   ├── core/
+│   │   │   ├── config.py              # Settings Pydantic
+│   │   │   └── database.py            # Connexion PostgreSQL
+│   │   ├── routes/
+│   │   │   ├── prediction_router.py   # POST /predict
+│   │   │   ├── commentary.py          # POST /rag/commentary
+│   │   │   ├── chat_router.py         # POST /rag/chat
+│   │   │   ├── f1_data_router.py      # POST /f1-data/extract
+│   │   │   └── video_router.py        # POST /video/analyze
+│   │   ├── services/
+│   │   │   ├── ml_service.py          # Prédiction LightGBM
+│   │   │   ├── llm_service.py         # Génération Gemini
+│   │   │   ├── vision_service.py      # YOLOv8 + OCR
+│   │   │   ├── video_service.py       # Pipeline vidéo
+│   │   │   ├── timing/                # Lecture d'une capture du classement
+│   │   │   └── rag/
+│   │   │       ├── indexer.py         # PDF → ChromaDB
+│   │   │       ├── retriever.py       # Recherche sémantique
+│   │   │       └── augment.py         # Génération avec contexte
+│   │   ├── schemas/                   # Modèles Pydantic
+│   │   └── main.py                    # Point d'entrée FastAPI
+│   └── tests/                         # Tests pytest
 │
 ├── frontend/
 │   └── src/
@@ -209,11 +212,12 @@ f1-live-ai-commentator/
 │       └── training_dataset.csv       # Données d'entraînement
 │
 ├── models/
-│   ├── f1_winner_model.joblib         # Modèle LightGBM v5
-│   └── feature_names_v2.pkl           # Noms des 43 features
+│   ├── f1_model_position_v5.pkl       # Modèle LightGBM v5
+│   ├── feature_names_v5.pkl           # Noms des 43 features
+│   └── yolo_f1_indicators.pt          # Détection des drapeaux et indicateurs
 │
 ├── notebooks/
-│   └── train_model.ipynb              # Entraînement et comparaison
+│   └── train_model1.ipynb             # Entraînement et comparaison
 │
 ├── docker-compose.yml
 ├── .env.example
@@ -318,39 +322,46 @@ Une fois le serveur lancé, la documentation interactive est disponible sur :
 
 | Méthode | Endpoint | Description |
 |---------|----------|-------------|
-| `POST` | `/api/v1/predict` | Prédiction de position ML |
+| `POST` | `/predict` | Prédiction de position ML |
+| `GET` | `/model-info` | Modèle chargé et ses mesures |
+| `POST` | `/f1-data/extract` | Capture d'écran → classement, tour et indicateurs |
 | `POST` | `/rag/commentary` | Commentaire live avec persona |
 | `POST` | `/rag/commentary/all` | Commentaires des 4 personas |
-| `POST` | `/chat` | Question → RAG → réponse |
+| `POST` | `/rag/chat` | Question → RAG → réponse |
+| `POST` | `/rag/chat/stream` | Même réponse, envoyée au fur et à mesure |
 | `POST` | `/video/analyze` | Analyse d'une vidéo de course |
 | `GET` | `/video/status/{job_id}` | Statut d'une analyse en cours |
-| `GET` | `/health` | Santé de l'API |
 
 ### Exemple : prédiction
 
 ```bash
-curl -X POST http://localhost:8001/api/v1/predict \
+curl -X POST http://localhost:8001/predict \
   -H "Content-Type: application/json" \
   -d '{
-    "lap": 42,
-    "current_position": 2,
-    "race_progress_pct": 70,
-    "last_lap_time_ms": 92000
+    "Grid": 2, "Rain": 0, "Round": 8, "Season": 2025,
+    "DriverID": "leclerc", "ConstructorName": "Ferrari", "CircuitID": "monaco",
+    "lap": 42, "total_laps": 78, "current_position": 2
   }'
 ```
 
 ```json
 {
-  "position_predite": 2,
-  "probability": 73.5,
-  "is_top3": true
+  "winner": false,
+  "probability": 62.4,
+  "prediction": "leclerc devrait terminer 8ème à monaco",
+  "driver": "leclerc",
+  "circuit": "monaco",
+  "position_predite": 8,
+  "position_exacte": 8.14
 }
 ```
+
+> `probability` est un score de 0 à 100 calculé à partir de la position prédite, pas une probabilité statistique. Les champs non fournis (temps au tour, points, arrêts) prennent une valeur par défaut, ce qui réduit la précision.
 
 ### Exemple : chat RAG
 
 ```bash
-curl -X POST http://localhost:8001/chat \
+curl -X POST http://localhost:8001/rag/chat \
   -H "Content-Type: application/json" \
   -d '{"question": "Que signifie un drapeau jaune ?"}'
 ```
@@ -367,27 +378,12 @@ curl -X POST http://localhost:8001/chat \
 ## 🧪 Tests
 
 ```bash
-# Tester l'indexation RAG
-cd backend
-uv run python -c "from app.services.rag.indexer import indexer; indexer()"
-
-# Tester le retriever
-uv run python -c "
-from app.services.rag.retriever import retriever
-chunks = retriever('drapeau jaune')
-for i, c in enumerate(chunks): print(f'Chunk {i+1}:', c[:150])
-"
-
-# Tester le flow complet RAG
-uv run python -c "
-from app.services.rag.augment import repondre_chat
-print(repondre_chat('Que signifie un drapeau jaune ?'))
-"
-
-# Lancer l'API et tester via Swagger
-uvicorn app.main:app --reload
-# → http://localhost:8001/docs
+uv run pytest                                    # API, RAG, vidéo
+uv run ruff check --select E4,E7,E9,F backend
+cd frontend && npm run lint && npm run build
 ```
+
+Les tests utilisent le vrai modèle LightGBM et une base SQLite. Gemini, EasyOCR et YOLO sont simulés : aucune clé n'est nécessaire. GitHub Actions les lance à chaque pull request.
 
 ---
 
@@ -402,17 +398,9 @@ HF_TOKEN=your_hf_token_here          # optionnel, évite les rate limits
 
 # Base de données
 POSTGRES_USER=f1user
-POSTGRES_PASSWORD=f1password
+POSTGRES_PASSWORD=change_me
 POSTGRES_DB=f1_predictions
-DATABASE_URL=postgresql://f1user:f1password@db:5432/f1_predictions
-
-# Modèle ML
-MODEL_PATH=app/models/f1_winner_model.joblib
-
-# Sécurité
-SECRET_KEY=your_secret_key_here
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=1440
+DATABASE_URL=postgresql://f1user:change_me@db:5432/f1_predictions
 
 # RAG (chemins absolus dans Docker)
 F1_PDF_PATH=/app/data/rag/f1_regles.pdf
