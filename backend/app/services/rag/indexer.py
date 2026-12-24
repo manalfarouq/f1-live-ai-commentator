@@ -1,9 +1,14 @@
 # backend/app/services/rag/indexer.py
+import logging
 import os
-import pdfplumber
+
 import chromadb
+import pdfplumber
 from chromadb.utils.embedding_functions import SentenceTransformerEmbeddingFunction
+
 from app.core.config import settings
+
+logger = logging.getLogger("f1.rag")
 
 
 def lire_pdf(chemin: str) -> str:
@@ -59,25 +64,25 @@ def indexer():
     Si déjà indexé, ne fait rien (idempotent).
     """
     if not os.path.exists(settings.F1_PDF_PATH):
-        print(f"[RAG] PDF introuvable : {settings.F1_PDF_PATH}")
-        print("[RAG] → dépose f1_regles.pdf dans data/rag/ et relance")
+        logger.info(f"PDF introuvable : {settings.F1_PDF_PATH}")
+        logger.info("dépose f1_regles.pdf dans data/rag/ et relance")
         return None
 
     collection = get_collection()
 
     if collection.count() > 0:
-        print(f"[RAG] Déjà indexé ({collection.count()} chunks) ✅")
+        logger.info(f"Déjà indexé ({collection.count()} chunks)")
         return collection
 
-    print("[RAG] Lecture du PDF...")
+    logger.info("Lecture du PDF...")
     texte = lire_pdf(settings.F1_PDF_PATH)
-    print(f"[RAG] {len(texte)} caractères extraits")
+    logger.info(f"{len(texte)} caractères extraits")
 
     morceaux = decouper(texte)
-    print(f"[RAG] {len(morceaux)} morceaux créés")
+    logger.info(f"{len(morceaux)} morceaux créés")
 
     ids = [f"chunk_{i}" for i in range(len(morceaux))]
     collection.add(documents=morceaux, ids=ids)
-    print(f"[RAG] ✅ {len(morceaux)} morceaux indexés")
+    logger.info(f"{len(morceaux)} morceaux indexés")
 
     return collection

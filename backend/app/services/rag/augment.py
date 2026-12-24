@@ -1,11 +1,14 @@
 # backend/app/services/rag/augment.py
 import json
+import logging
 from collections.abc import Iterator
 
 from google import genai
+
 from app.core.config import settings
 from app.services.rag.retriever import retriever
 
+logger = logging.getLogger("f1.rag")
 client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
 PERSONAS = {
@@ -21,7 +24,7 @@ def _contexte(question: str) -> str:
     try:
         chunks = retriever(question)
     except Exception as e:
-        print(f"[RAG] Règlement inaccessible : {e}")
+        logger.warning("Règlement inaccessible : %s", type(e).__name__)
         chunks = []
     return "\n\n".join(chunks) or "Aucun contexte disponible."
 
@@ -56,7 +59,7 @@ Réponse :"""
         )
         answer = response.text.strip()
     except Exception as e:
-        print(f"[RAG] Erreur Gemini chat : {e}")
+        logger.warning("Erreur Gemini chat : %s", type(e).__name__)
         answer = "Désolé, je ne peux pas répondre pour le moment."
 
     return {"question": question, "answer": answer}
@@ -109,7 +112,7 @@ Réponse :"""
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
     except Exception as e:
-        print(f"[RAG] Erreur Gemini stream : {e}")
+        logger.warning("Erreur Gemini stream : %s", type(e).__name__)
         # On envoie l'erreur au front comme dernier message
         event = {
             "type" : "content_block_delta",
@@ -147,7 +150,7 @@ Commentaire :"""
         )
         texte = response.text.strip()
     except Exception as e:
-        print(f"[RAG] Erreur Gemini commentaire : {e}")
+        logger.warning("Erreur Gemini commentaire : %s", type(e).__name__)
         texte = "La course continue, restez connectés !"
 
     return {"commentaire": texte, "persona": persona}

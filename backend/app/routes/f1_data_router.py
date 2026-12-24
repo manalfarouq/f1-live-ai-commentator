@@ -1,96 +1,53 @@
-# backend/app/routes/f1_data_router.py
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 
-from fastapi import APIRouter, UploadFile, File, Depends, Query
+import cv2
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
+
+from app.core.config import settings
 from app.core.database import get_db
-from app.services.f1_db_service import save_race_data, get_all_races, get_race_by_id, get_driver_history
+from app.core.uploads import copier
+from app.services.f1_db_service import get_all_races, get_driver_history, get_race_by_id, save_race_data
 from app.services.llm_service import generate_commentary
 from app.services.ml_service import predict
-from app.services.timing.ocr_extractor import extract_text_from_image
 from app.services.timing.screenshot import get_f1_data, save_data_to_dict
-import os
-import shutil
-import tempfile
-from pathlib import Path
 
 router = APIRouter(prefix="/f1-data", tags=["F1 Data"])
 
-
-def _enregistrer_image(file: UploadFile) -> str:
-    """Copie l'image dans un fichier temporaire propre à cette requête."""
-    suffixe = Path(file.filename or "").suffix
-    with tempfile.NamedTemporaryFile(suffix=suffixe, delete=False) as tampon:
-        shutil.copyfileobj(file.file, tampon)
-    return tampon.name
+HORS_COURSE = {"out", "in pit", "dnf", "dns"}
 
 
-@router.get("/test")
-async def test_endpoint():
-    return {"status": "F1 Data Router OK 🏎️"}
-
-
-@router.post("/debug")
-def debug_ocr(file: UploadFile = File(...)):
-    """Debug : voir tout ce que l'OCR détecte"""
-    temp_path = _enregistrer_image(file)
-
-    try:
-        ocr_results = extract_text_from_image(temp_path)
-
-        debug_data = []
-        for (bbox, text, prob) in ocr_results:
-            debug_data.append({
-                "text": text,
-                "confidence": round(prob, 2),
-                "y_position": int(bbox[0][1])
-            })
-
-        debug_data.sort(key=lambda x: x['y_position'])
-
-        return {
-            "total_detected": len(debug_data),
-            "all_text": debug_data
-        }
-
-    except Exception as e:
-        return {"error": str(e)}
-
-    finally:
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
+@contextmanager
+def _image_temporaire(file: UploadFile) -> Iterator[str]:
+    """Copie l'image dans un dossier propre à cette requête, supprimé ensuite."""
+    with tempfile.TemporaryDirectory(prefix="f1_") as dossier:
+        chemin = Path(dossier) / f"image{Path(file.filename or '').suffix}"
+        copier(file.file, chemin, settings.MAX_IMAGE_MB)
+        if cv2.imread(str(chemin)) is None:
+            raise HTTPException(status_code=400, detail="Image illisible")
+        yield str(chemin)
 
 
 @router.post("/extract")
 def extract_f1_data(
     file: UploadFile = File(...),
-    save_to_db: bool = Query(False, description="Sauvegarder dans la base de données"),
-    race_name: str = Query(None, description="Nom de la course (optionnel)"),
-    circuit: str = Query(None, description="Nom du circuit (optionnel)"),
-    db: Session = Depends(get_db)
+    save_to_db: bool = Query(False, description="Enregistrer le classement en base"),
+    race_name: str | None = Query(None, max_length=100, description="Nom de la course"),
+    circuit: str | None = Query(None, max_length=100, description="Nom du circuit"),
+    db: Session = Depends(get_db),
 ):
-    """
-    Upload une image et extrait les données F1 complètes
-    Peut sauvegarder dans la DB si save_to_db=true
-    """
-    temp_path = _enregistrer_image(file)
-
-    try:
-        f1_data = get_f1_data(temp_path)
-        result = save_data_to_dict(f1_data)
-
-        if save_to_db:
-            race = save_race_data(db, f1_data, race_name, circuit)
-            result["saved_to_db"] = True
-            result["race_id"] = race.id
-
-        return result
-
-    except Exception as e:
-        return {"error": str(e)}
-
-    finally:
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
+    """Lit le classement, le tour et les indicateurs sur une capture d'écran."""
+    with _image_temporaire(file) as chemin:
+        f1_data = get_f1_data(chemin)
+    result = save_data_to_dict(f1_data)
+    if save_to_db:
+        race = save_race_data(db, f1_data, race_name, circuit)
+        result["saved_to_db"] = True
+        result["race_id"] = race.id
+    return result
 
 
 @router.get("/races")
@@ -120,7 +77,7 @@ def get_race_details(race_id: int, db: Session = Depends(get_db)):
     race = get_race_by_id(db, race_id)
 
     if not race:
-        return {"error": "Race not found"}
+        raise HTTPException(status_code=404, detail="Course introuvable")
 
     return {
         "id": race.id,
@@ -143,7 +100,11 @@ def get_race_details(race_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/drivers/{driver_code}/history")
-def get_driver_stats(driver_code: str, limit: int = Query(20, ge=1, le=100), db: Session = Depends(get_db)):
+def get_driver_stats(
+    driver_code: str,
+    limit: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
     """Récupère l'historique des positions d'un pilote"""
     history = get_driver_history(db, driver_code.upper(), limit=limit)
 
@@ -166,103 +127,60 @@ def get_driver_stats(driver_code: str, limit: int = Query(20, ge=1, le=100), db:
 @router.post("/analyser-et-predire")
 def analyser_et_predire(
     file: UploadFile = File(...),
-    circuit: str = Query("unknown", description="Nom du circuit"),
-    rain: int = Query(0, description="Pluie (0=sec, 1=pluie)"),
-    round_num: int = Query(1, description="Numéro de la manche"),
-    season: int = Query(2026, description="Saison"),
-    db: Session = Depends(get_db)
+    circuit: str = Query("unknown", max_length=100, description="Nom du circuit"),
 ):
-    """
-    Pipeline complet : Image → OCR → Prédictions ML → Commentaire IA
+    """Capture d'écran → classement → prédictions → commentaire sur les trois premiers."""
+    with _image_temporaire(file) as chemin:
+        extrait = save_data_to_dict(get_f1_data(chemin))
 
-    1. Extrait les données de l'image (pilotes, tour, positions)
-    2. Prédit la position finale de chaque pilote actif
-    3. Génère un commentaire IA sur le Top 3
-    """
-    temp_path = _enregistrer_image(file)
-
-    try:
-        # 1. Extraction OCR
-        f1_data = get_f1_data(temp_path)
-        extracted = save_data_to_dict(f1_data)
-
-        drivers     = extracted.get("drivers", [])
-        lap_info    = extracted.get("lap_info", {})
-        current_lap = lap_info.get("current_lap", 1)
-        total_laps  = lap_info.get("total_laps", 58)
-
-        if not drivers:
-            return {"error": "Aucun pilote détecté dans l'image"}
-
-        # 2. Prédiction ML pour chaque pilote actif
-        predictions = []
-        skipped     = []
-
-        for driver in drivers:
-            # Ignorer pilotes sans code ou abandonnés (Out, IN PIT...)
-            if not driver.get("driver"):
-                continue
-
-            interval = driver.get("interval", "")
-            if isinstance(interval, str) and interval.strip().lower() in ("out", "in pit", "dnf", "dns"):
-                skipped.append({
-                    "position": driver["position"],
-                    "driver"  : driver["driver"],
-                    "status"  : interval.strip()
-                })
-                continue
-
-            data = {
-                "Grid"            : driver["position"],
-                "Rain"            : rain,
-                "Round"           : round_num,
-                "Season"          : season,
-                "DriverID"        : driver["driver"].lower(),
-                "ConstructorName" : driver.get("team", "Unknown"),
-                "CircuitID"       : circuit,
-                "lap"             : current_lap,
-                "total_laps"      : total_laps,
-                "current_position": driver["position"],
+    lap_info = extrait.get("lap_info") or {}
+    predictions, ignores = [], []
+    for pilote in extrait["drivers"]:
+        if not pilote.get("driver"):
+            continue
+        ecart = pilote.get("interval") or ""
+        if ecart.strip().lower() in HORS_COURSE:
+            ignores.append(
+                {"position": pilote["position"], "driver": pilote["driver"], "status": ecart.strip()}
+            )
+            continue
+        # La grille n'est pas sur l'image : elle reste inconnue du modèle
+        resultat = predict(
+            {
+                "current_position": pilote["position"],
+                "lap": lap_info.get("current_lap"),
+                "total_laps": lap_info.get("total_laps"),
             }
+        )
+        predictions.append(
+            {
+                "position_actuelle": pilote["position"],
+                "driver": pilote["driver"],
+                "team": pilote.get("team", "Unknown"),
+                "circuit": circuit,
+                "interval": ecart,
+                "probability": resultat["probability"],
+                "position_predite": resultat["position_predite"],
+            }
+        )
 
-            result = predict(data)
+    if not predictions:
+        raise HTTPException(status_code=422, detail="Aucun pilote en course lu sur l'image")
 
-            predictions.append({
-                "position_actuelle": driver["position"],
-                "driver"           : driver["driver"],
-                "team"             : driver.get("team", "Unknown"),
-                "interval"         : interval,
-                "probability"      : result["probability"],
-                "position_predite" : result["position_predite"],
-            })
-
-        if not predictions:
-            return {"error": "Aucun pilote actif pour la prédiction"}
-
-        # Trier par probabilité décroissante
-        predictions.sort(key=lambda x: x["probability"], reverse=True)
-
-        # Top 3
-        top3 = predictions[:3]
-        for i, pred in enumerate(top3, 1):
-            pred["position_podium"] = i
-
-        # 3. Commentaire IA
-        commentary = generate_commentary(top3)
-
-        return {
-            "lap_info"       : lap_info,
-            "total_drivers"  : len(drivers),
-            "active_drivers" : len(predictions),
-            "skipped"        : skipped,
-            "top3"           : top3,
-            "commentary"     : commentary,
-            "all_predictions": predictions,
-        }
-
-    except Exception as e:
-        return {"error": str(e)}
-
-    finally:
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
+    predictions.sort(key=lambda p: p["probability"], reverse=True)
+    top3 = [{**p, "position_podium": rang} for rang, p in enumerate(predictions[:3], 1)]
+    return {
+        "lap_info": lap_info,
+        "total_drivers": len(extrait["drivers"]),
+        "active_drivers": len(predictions),
+        "skipped": ignores,
+        "top3": top3,
+        "commentary": generate_commentary(
+            top3,
+            lap=lap_info.get("current_lap", 0),
+            total_laps=lap_info.get("total_laps", 0),
+            position_predite=top3[0]["position_predite"],
+            probability=top3[0]["probability"],
+        ),
+        "all_predictions": predictions,
+    }

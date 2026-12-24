@@ -1,11 +1,16 @@
 # backend/app/models/f1_models.py
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
+
+
+def _maintenant() -> datetime:
+    """Heure UTC, sans fuseau comme la colonne."""
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 class Race(Base):
@@ -18,7 +23,7 @@ class Race(Base):
     current_lap = Column(Integer, nullable=False)
     total_laps = Column(Integer, nullable=False)
     progress_percentage = Column(Float, nullable=False)
-    timestamp = Column(DateTime, default=datetime.utcnow)
+    timestamp = Column(DateTime, default=_maintenant)
     
     # Relation avec les positions
     positions = relationship("RacePosition", back_populates="race", cascade="all, delete-orphan")
@@ -39,7 +44,7 @@ class RacePosition(Base):
     team = Column(String, nullable=False)
     interval = Column(String, nullable=True)
     
-    timestamp = Column(DateTime, default=datetime.utcnow)
+    timestamp = Column(DateTime, default=_maintenant)
     
     # Relation avec la course
     race = relationship("Race", back_populates="positions")

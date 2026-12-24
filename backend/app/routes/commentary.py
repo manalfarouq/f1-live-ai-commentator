@@ -1,11 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from app.schemas.RaceDataInput import RaceDataInput
-
-from app.services.rag.augment import (
-    generer_commentaire,
-    generer_tous_personas,
-)
+from app.services.rag.augment import generer_commentaire, generer_tous_personas
 from app.services.rag.indexer import indexer
 
 router = APIRouter(prefix="/rag", tags=["RAG"])
@@ -13,33 +9,21 @@ router = APIRouter(prefix="/rag", tags=["RAG"])
 
 @router.post("/commentary")
 def commentary(data: RaceDataInput):
-    try:
-        race_dict = data.model_dump(exclude_none=True)
-        resultat  = generer_commentaire(race_dict, persona=data.persona)
-        return {"status": "ok", "data": resultat}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    """Commentaire d'un événement de course, dans le style d'un persona."""
+    course = data.model_dump(exclude_none=True)
+    return {"status": "ok", "data": generer_commentaire(course, persona=data.persona)}
 
 
 @router.post("/commentary/all")
 def commentary_all(data: RaceDataInput):
-    try:
-        race_dict = data.model_dump(exclude_none=True)
-        resultats = generer_tous_personas(race_dict)
-        return {"status": "ok", "data": resultats}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    """Le même événement commenté par les quatre personas."""
+    return {"status": "ok", "data": generer_tous_personas(data.model_dump(exclude_none=True))}
 
 
 @router.post("/index")
 def reindex():
-    try:
-        collection = indexer()
-        if collection is None:
-            raise HTTPException(status_code=404, detail="PDF non trouvé dans data/rag/")
-        return {"status": "ok", "chunks": collection.count()}
-    except HTTPException:
-        raise
-    except Exception as e:
-        print(f"[RAG ERROR] {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+    """Indexe le règlement s'il ne l'est pas encore."""
+    collection = indexer()
+    if collection is None:
+        raise HTTPException(status_code=404, detail="PDF du règlement introuvable dans data/rag/")
+    return {"status": "ok", "chunks": collection.count()}

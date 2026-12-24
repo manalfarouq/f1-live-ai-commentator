@@ -1,11 +1,9 @@
 # backend/app/services/timing/indicator_detector.py
 
-from typing import Dict, Optional
 
 from ultralytics import YOLO
 
 from app.core.config import MODEL_DIR
-
 
 # Paramètres
 MODEL_PATH = MODEL_DIR / "yolo_f1_indicators.pt"
@@ -38,7 +36,7 @@ ROW_HEIGHT = 32   # hauteur de chaque ligne
 On charge le modèle une seule fois au démarrage du module.
 Comme ça, on ne recharge pas le .pt à chaque appel de fonction.
 """
-_model: Optional[YOLO] = None
+_model: YOLO | None = None
 
 def get_model() -> YOLO:
     global _model
@@ -60,7 +58,7 @@ def bbox_to_position(y_center: float) -> int:
 
 
 # Détection principale
-def detect_row_indicators(image_path: str, num_drivers: int = 20) -> Dict[int, str]:
+def detect_row_indicators(image_path: str, num_drivers: int = 20) -> dict[int, str]:
     """
     Détecte les indicateurs visuels F1 avec YOLOv8
     Retourne : {position: indicator_type}

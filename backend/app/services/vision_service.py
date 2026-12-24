@@ -1,13 +1,16 @@
 # backend/app/services/vision_service.py
 
+import logging
 import re
+
 import cv2
 import easyocr
-from typing import Dict, List, Optional
 from ultralytics import YOLO
 
 from app.core.config import MODEL_DIR
 from app.services.timing.team_mapper import DRIVER_TEAMS
+
+logger = logging.getLogger("f1.vision")
 
 YOLO_MODEL = MODEL_DIR / "yolo_f1_indicators.pt"
 
@@ -26,26 +29,26 @@ YOLO_TO_INDICATOR = {
     "VSC ending":              "vsc_ending",
 }
 
-_ocr_reader: Optional[easyocr.Reader] = None
-_yolo_model: Optional[YOLO]           = None
+_ocr_reader: easyocr.Reader | None = None
+_yolo_model: YOLO | None           = None
 
 def _get_ocr() -> easyocr.Reader:
     global _ocr_reader
     if _ocr_reader is None:
-        print("[VISION] Chargement EasyOCR...")
+        logger.info("Chargement EasyOCR...")
         _ocr_reader = easyocr.Reader(['en'], gpu=False)
-        print("[VISION] ✅ EasyOCR prêt")
+        logger.info("EasyOCR prêt")
     return _ocr_reader
 
-def _get_yolo() -> Optional[YOLO]:
+def _get_yolo() -> YOLO | None:
     global _yolo_model
     if _yolo_model is None:
         if YOLO_MODEL.exists():
-            print(f"[VISION] Chargement YOLO depuis {YOLO_MODEL}...")
+            logger.info(f"Chargement YOLO depuis {YOLO_MODEL}...")
             _yolo_model = YOLO(str(YOLO_MODEL))
-            print("[VISION] ✅ YOLO prêt")
+            logger.info("YOLO prêt")
         else:
-            print(f"[VISION] ⚠ Modèle YOLO introuvable : {YOLO_MODEL}")
+            logger.info(f"Modèle YOLO introuvable : {YOLO_MODEL}")
     return _yolo_model
 
 # ── Crop leaderboard (bande gauche, ~25% largeur) ─────────────────────────────
@@ -69,7 +72,7 @@ def _extraire_texte(image_path: str):
     return results, crop
 
 # ── Regrouper les boîtes OCR par ligne (même Y ± tolérance) ──────────────────
-def _grouper_par_ligne(ocr_results: List, tolerance_y: int = 12) -> List[List]:
+def _grouper_par_ligne(ocr_results: list, tolerance_y: int = 12) -> list[list]:
     """
     EasyOCR retourne une bbox par mot. On regroupe les mots
     dont le centre Y est proche (même ligne de leaderboard).
@@ -109,7 +112,7 @@ def _grouper_par_ligne(ocr_results: List, tolerance_y: int = 12) -> List[List]:
     return lignes
 
 # ── Extraction pilotes depuis les lignes regroupées ───────────────────────────
-def _extraire_pilotes(ocr_results: List) -> List[Dict]:
+def _extraire_pilotes(ocr_results: list) -> list[dict]:
     """
     Stratégie : on regroupe d'abord les bboxes par ligne,
     puis on cherche dans chaque ligne : un numéro + un code 3 lettres.
@@ -166,7 +169,7 @@ def _extraire_pilotes(ocr_results: List) -> List[Dict]:
     return unique
 
 # ── Extraction infos de tour ──────────────────────────────────────────────────
-def _extraire_tour(ocr_results: List) -> Dict:
+def _extraire_tour(ocr_results: list) -> dict:
     for (_, texte, _) in ocr_results:
         m = re.search(r'(?:LAP|Lap)\s+(\d+)\s*[/of]\s*(\d+)', texte, re.I)
         if m:
@@ -177,7 +180,7 @@ def _extraire_tour(ocr_results: List) -> Dict:
     return {"current_lap": 0, "total_laps": 0}
 
 # ── Détection indicateurs YOLO ────────────────────────────────────────────────
-def _detecter_indicateurs(image_path: str) -> Dict[str, bool]:
+def _detecter_indicateurs(image_path: str) -> dict[str, bool]:
     model = _get_yolo()
     if model is None:
         return {}
@@ -191,11 +194,11 @@ def _detecter_indicateurs(image_path: str) -> Dict[str, bool]:
                     indicators[YOLO_TO_INDICATOR[class_name]] = True
         return indicators
     except Exception as e:
-        print(f"[VISION] ⚠ Erreur YOLO : {e}")
+        logger.warning("Erreur YOLO : %s", type(e).__name__)
         return {}
 
 # ── Fonction principale ───────────────────────────────────────────────────────
-def analyser_frame(image_path: str) -> Dict:
+def analyser_frame(image_path: str) -> dict:
     ocr_results, _ = _extraire_texte(image_path)
     drivers         = _extraire_pilotes(ocr_results)
     lap_info        = _extraire_tour(ocr_results)

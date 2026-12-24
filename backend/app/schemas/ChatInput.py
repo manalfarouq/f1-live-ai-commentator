@@ -1,7 +1,5 @@
-# backend/app/schemas/ChatInput.py
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
-# L'objectif est simple — question → réponse
 class ChatInput(BaseModel):
-    question: str
+    question: str = Field(..., min_length=1, max_length=500)
