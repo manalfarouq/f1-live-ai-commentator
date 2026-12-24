@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0 (non publiée)
+
+### Modifié
+
+- Lecture du classement à l'écran : 97,5 % des pilotes à la bonne place au lieu de 62,0 %, sur 12 captures jamais utilisées pour la mise au point. Elle prend environ 2,6 s par image au lieu de 7 s.
+- Image Docker sans bibliothèques graphiques inutiles.
+
+### Ajouté
+
+- Mesure de la lecture : `backend/training/evaluate_reading.py`.
+- CI : démarrage de l'application complète avec Docker Compose.
+- Schémas d'architecture (D2), guide de contribution et politique de sécurité.
+
+### Corrigé
+
+- Tableau de bord : le nom du Grand Prix, les températures et la chronologie étaient des valeurs fixes. Il n'affiche plus que ce qui vient de l'analyse.
+- « Out Lap » n'est plus pris pour un abandon.
+
 ## 1.0.0 (2026-12-24)
 
 ### Modifié
