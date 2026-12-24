@@ -60,7 +60,7 @@ def get_model_info():
         "model_type": type(ml_service.model).__name__ if ml_service.model else "Non chargé",
         "model_loaded": ml_service.model is not None,
         "model_version": "v5",
-        "mae": 1.330,
+        "mae": 1.31,
         "r2": 0.859,
         "nb_features": len(feature_cols),
         "features": feature_cols,

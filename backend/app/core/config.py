@@ -3,24 +3,19 @@ from pydantic_settings import BaseSettings
 from functools import lru_cache
 from pathlib import Path
 
-# En local  : backend/app/core/config.py → parents[2] = backend/ → pas bon non plus
-# En Docker : /app/app/core/config.py    → parents[2] = /app/
-# La solution : utiliser une variable d'env, avec fallback intelligent
+_PARENTS = Path(__file__).resolve().parents
 
-_THIS_FILE = Path(__file__).resolve()
+# Racine du projet = le dossier qui contient "models/".
+# Docker : /app (parents[2]) ; en local : la racine du dépôt (parents[3]).
+ROOT_DIR = next(
+    (p for p in (_PARENTS[2], _PARENTS[3]) if (p / "models").is_dir()),
+    _PARENTS[2],
+)
+MODEL_DIR = ROOT_DIR / "models"
 
-# parents[2] = le dossier qui contient "app/" (backend/ en local, /app/ en Docker)
-ROOT_DIR = _THIS_FILE.parents[2]
 
 class Settings(BaseSettings):
-    MODEL_PATH: str
     DATABASE_URL: str
-    POSTGRES_USER: str
-    POSTGRES_PASSWORD: str
-    POSTGRES_DB: str
-    SECRET_KEY: str
-    ALGORITHM: str
-    ACCESS_TOKEN_EXPIRE_MINUTES: int
     GEMINI_API_KEY: str
     HF_TOKEN: str = ""
 

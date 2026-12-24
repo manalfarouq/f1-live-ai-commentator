@@ -9,25 +9,18 @@
 import pandas as pd
 import joblib
 import numpy as np
-from pathlib import Path
-from sqlalchemy.orm import Session
-from ..core.database import SessionLocal, init_db
 
-# Chemin vers les modèles
-MODEL_DIR = Path(__file__).resolve().parents[2] / "models"
+from ..core.config import MODEL_DIR
 
 # Charger le nouveau modèle au démarrage
 try:
     model        = joblib.load(MODEL_DIR / "f1_model_position_v5.pkl")
     feature_cols = joblib.load(MODEL_DIR / "feature_names_v5.pkl")
-    print(f"✅ Modèle v5 chargé ({len(feature_cols)} features | MAE=1.33 | R²=0.86)")
+    print(f"✅ Modèle v5 chargé ({len(feature_cols)} features | MAE=1.31 | R²=0.86)")
 except Exception as e:
     print(f"❌ Erreur lors du chargement du modèle: {e}")
     model        = None
     feature_cols = []
-
-# Initialiser la DB (comme avant)
-init_db()
 
 
 def prepare_features(data: dict) -> np.ndarray:
@@ -37,6 +30,9 @@ def prepare_features(data: dict) -> np.ndarray:
     Reçoit un dictionnaire avec les données de la requête.
     Retourne un vecteur numpy dans le bon ordre.
     """
+    # Un champ optionnel non renseigné arrive à None : il doit prendre la valeur par défaut
+    data = {cle: valeur for cle, valeur in data.items() if valeur is not None}
+
     lap              = data.get("lap", 1)
     total_laps       = data.get("total_laps", 58)
     # Grid = position de départ (format ancien) ou grid_position (format nouveau)
