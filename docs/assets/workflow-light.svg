@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 160" role="img" aria-labelledby="t d">
+<title id="t">D&#x27;une vidéo de course à son commentaire</title><desc id="d">Une image toutes les deux secondes est lue par EasyOCR et YOLOv8, LightGBM prédit l&#x27;arrivée, Gemini écrit le commentaire et le tableau de bord se met à jour.</desc>
+<style>text{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#18202B}.d{fill:#4F5B6B}.h,.p,.e{opacity:0;animation:9.5s infinite both}.r{opacity:0}
+@media (prefers-reduced-motion:reduce){.h,.p,.e{animation:none!important}.r{opacity:1}}
+@keyframes h0{0%,1.60%{opacity:0}4.00%,18.80%{opacity:1}21.20%,100%{opacity:0}}#h0{animation-name:h0}
+@keyframes e0{0%,0.00%{opacity:0}2.40%,18.00%{opacity:1}20.00%,100%{opacity:0}}#e0{animation-name:e0}
+@keyframes h1{0%,29.00%{opacity:0}31.40%,38.80%{opacity:1}41.20%,100%{opacity:0}}#h1{animation-name:h1}
+@keyframes e1{0%,20.00%{opacity:0}22.40%,38.00%{opacity:1}40.00%,100%{opacity:0}}#e1{animation-name:e1}
+@keyframes p1{0%,20.00%{opacity:0;transform:translate(170px,66px)}21.00%{opacity:1;transform:translate(170px,66px)}29.60%{opacity:1;transform:translate(198px,66px)}30.80%,100%{opacity:0;transform:translate(198px,66px)}}#p1{animation-name:p1;animation-timing-function:linear}
+@keyframes h2{0%,49.00%{opacity:0}51.40%,58.80%{opacity:1}61.20%,100%{opacity:0}}#h2{animation-name:h2}
+@keyframes e2{0%,40.00%{opacity:0}42.40%,58.00%{opacity:1}60.00%,100%{opacity:0}}#e2{animation-name:e2}
+@keyframes p2{0%,40.00%{opacity:0;transform:translate(367px,66px)}41.00%{opacity:1;transform:translate(367px,66px)}49.60%{opacity:1;transform:translate(395px,66px)}50.80%,100%{opacity:0;transform:translate(395px,66px)}}#p2{animation-name:p2;animation-timing-function:linear}
+@keyframes h3{0%,69.00%{opacity:0}71.40%,78.80%{opacity:1}81.20%,100%{opacity:0}}#h3{animation-name:h3}
+@keyframes e3{0%,60.00%{opacity:0}62.40%,78.00%{opacity:1}80.00%,100%{opacity:0}}#e3{animation-name:e3}
+@keyframes p3{0%,60.00%{opacity:0;transform:translate(564px,66px)}61.00%{opacity:1;transform:translate(564px,66px)}69.60%{opacity:1;transform:translate(592px,66px)}70.80%,100%{opacity:0;transform:translate(592px,66px)}}#p3{animation-name:p3;animation-timing-function:linear}
+@keyframes h4{0%,89.00%{opacity:0}91.40%,98.80%{opacity:1}100.00%,100%{opacity:0}}#h4{animation-name:h4}
+@keyframes e4{0%,80.00%{opacity:0}82.40%,98.00%{opacity:1}100.00%,100%{opacity:0}}#e4{animation-name:e4}
+@keyframes p4{0%,80.00%{opacity:0;transform:translate(761px,66px)}81.00%{opacity:1;transform:translate(761px,66px)}89.60%{opacity:1;transform:translate(789px,66px)}90.80%,100%{opacity:0;transform:translate(789px,66px)}}#p4{animation-name:p4;animation-timing-function:linear}</style>
+<defs><marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" fill="none" stroke="#8C98AA" stroke-width="1.6"/></marker></defs>
+<path d="M170 66 L198 66" fill="none" stroke="#8C98AA" stroke-width="1.5" marker-end="url(#f)"/>
+<path d="M367 66 L395 66" fill="none" stroke="#8C98AA" stroke-width="1.5" marker-end="url(#f)"/>
+<path d="M564 66 L592 66" fill="none" stroke="#8C98AA" stroke-width="1.5" marker-end="url(#f)"/>
+<path d="M761 66 L789 66" fill="none" stroke="#8C98AA" stroke-width="1.5" marker-end="url(#f)"/>
+<rect x="4" y="20" width="164" height="92" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+<rect x="201" y="20" width="164" height="92" rx="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.5"/>
+<rect x="398" y="20" width="164" height="92" rx="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.5"/>
+<rect x="595" y="20" width="164" height="92" rx="8" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.5"/>
+<rect x="792" y="20" width="164" height="92" rx="8" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.5"/>
+<rect id="h0" class="h" x="4" y="20" width="164" height="92" rx="8" fill="#2563EB" fill-opacity=".14" stroke="#2563EB" stroke-width="3"/>
+<rect id="h1" class="h" x="201" y="20" width="164" height="92" rx="8" fill="#7C3AED" fill-opacity=".14" stroke="#7C3AED" stroke-width="3"/>
+<circle id="p1" class="p" r="6" fill="#7C3AED"/>
+<rect id="h2" class="h" x="398" y="20" width="164" height="92" rx="8" fill="#7C3AED" fill-opacity=".14" stroke="#7C3AED" stroke-width="3"/>
+<circle id="p2" class="p" r="6" fill="#7C3AED"/>
+<rect id="h3" class="h" x="595" y="20" width="164" height="92" rx="8" fill="#7C3AED" fill-opacity=".14" stroke="#7C3AED" stroke-width="3"/>
+<circle id="p3" class="p" r="6" fill="#7C3AED"/>
+<rect id="h4" class="h" x="792" y="20" width="164" height="92" rx="8" fill="#2563EB" fill-opacity=".14" stroke="#2563EB" stroke-width="3"/>
+<circle id="p4" class="p" r="6" fill="#2563EB"/>
+<g transform="translate(74.0 31) scale(1)" fill="none" stroke="#18202B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" /> <rect x="2" y="6" width="14" height="12" rx="2" /></g>
+<text x="86" y="76" text-anchor="middle" font-size="16" font-weight="600">Vidéo</text><text class="d" x="86" y="97" text-anchor="middle" font-size="14">une image / 2 s</text>
+<g transform="translate(271.0 31) scale(1)" fill="none" stroke="#18202B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> <path d="M7 8h8" /> <path d="M7 12h10" /> <path d="M7 16h6" /></g>
+<text x="283" y="76" text-anchor="middle" font-size="16" font-weight="600">Lecture</text><text class="d" x="283" y="97" text-anchor="middle" font-size="14">EasyOCR et YOLOv8</text>
+<g transform="translate(468.0 31) scale(1)" fill="none" stroke="#18202B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7h6v6" /> <path d="m22 7-8.5 8.5-5-5L2 17" /></g>
+<text x="480" y="76" text-anchor="middle" font-size="16" font-weight="600">Prédiction</text><text class="d" x="480" y="97" text-anchor="middle" font-size="14">LightGBM</text>
+<g transform="translate(665.0 31) scale(1)" fill="#18202B"><path d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/></g>
+<text x="677" y="76" text-anchor="middle" font-size="16" font-weight="600">Commentaire</text><text class="d" x="677" y="97" text-anchor="middle" font-size="14">Gemini 2.5 Flash</text>
+<g transform="translate(862.0 31) scale(1)" fill="none" stroke="#18202B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2" /> <line x1="8" x2="16" y1="21" y2="21" /> <line x1="12" x2="12" y1="17" y2="21" /></g>
+<text x="874" y="76" text-anchor="middle" font-size="16" font-weight="600">Tableau de bord</text><text class="d" x="874" y="97" text-anchor="middle" font-size="14">React</text>
+<text id="e0" class="e" x="480" y="142" text-anchor="middle" font-size="16"><tspan font-weight="600">1/5</tspan><tspan dx="10">La vidéo envoyée est découpée : une image toutes les deux secondes</tspan></text>
+<text id="e1" class="e" x="480" y="142" text-anchor="middle" font-size="16"><tspan font-weight="600">2/5</tspan><tspan dx="10">Le classement, le tour et les drapeaux sont lus à l&#x27;écran</tspan></text>
+<text id="e2" class="e" x="480" y="142" text-anchor="middle" font-size="16"><tspan font-weight="600">3/5</tspan><tspan dx="10">Deux modèles estiment la place à l&#x27;arrivée et les chances de victoire</tspan></text>
+<text id="e3" class="e" x="480" y="142" text-anchor="middle" font-size="16"><tspan font-weight="600">4/5</tspan><tspan dx="10">Gemini commente la course, avec des extraits du règlement</tspan></text>
+<text id="e4" class="e" x="480" y="142" text-anchor="middle" font-size="16"><tspan font-weight="600">5/5</tspan><tspan dx="10">Le tableau de bord se met à jour pendant l&#x27;analyse</tspan></text>
+<text class="r d" x="480" y="142" text-anchor="middle" font-size="16">D&#x27;une vidéo de course à son commentaire</text>
+</svg>

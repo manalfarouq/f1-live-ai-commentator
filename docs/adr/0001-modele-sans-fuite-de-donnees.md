@@ -23,6 +23,11 @@ Le modèle v5 affichait une erreur moyenne (MAE) de 1,31 place et un R² de 0,86
 
 Dans l'application, le modèle v5 faisait donc moins bien que de ne rien prédire du tout.
 
+## Alternatives
+
+- Garder v5 et corriger ses fuites : l'application ne connaît toujours pas la plupart de ses colonnes.
+- Retirer le modèle et afficher la position actuelle : presque aussi précis, mais sans probabilité ni prise en compte de la grille.
+
 ## Décision
 
 Entraîner un modèle v6 avec les seules données que l'application connaît pendant la course : tour, nombre de tours, position actuelle, grille et arrêts aux stands. La grille peut manquer, car elle n'est pas visible sur une vidéo.
