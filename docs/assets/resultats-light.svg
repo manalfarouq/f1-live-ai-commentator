@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 202" role="img" aria-label="Lecture à l&#x27;écran et prédiction"><style>text{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;fill:#18202B}.d{fill:#4F5B6B}</style>
+<text x="0" y="22" font-size="19" font-weight="600">Lecture à l&#x27;écran et prédiction</text><text class="d" x="0" y="45" font-size="15">Mesuré sur des images et des courses jamais vues</text>
+<text x="0" y="76" font-size="15" font-weight="600">Pilotes lus à la bonne place</text>
+<text class="d" x="138" y="105" text-anchor="end" font-size="15">avant</text>
+<path d="M150 90h134.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-134.9z" fill="#8A94A3"/><text x="297.9" y="104" font-size="15" font-weight="400">62,0 %</text>
+<text class="d" x="138" y="145" text-anchor="end" font-size="15">version 1.1</text>
+<path d="M150 130h214.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-214.4z" fill="#2563EB"/><text x="377.4" y="144" font-size="15" font-weight="600">97,5 %</text>
+<path d="M150 84V158" stroke="#D0D7DE"/>
+<text x="500" y="76" font-size="15" font-weight="600">Erreur moyenne, en places</text>
+<text class="d" x="638" y="105" text-anchor="end" font-size="15">position actuelle</text>
+<path d="M650 90h186.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-186.4z" fill="#8A94A3"/><text x="849.4" y="104" font-size="15" font-weight="400">1,70</text>
+<text class="d" x="638" y="145" text-anchor="end" font-size="15">modèle v6</text>
+<path d="M650 130h183.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-183.0z" fill="#2563EB"/><text x="846.0" y="144" font-size="15" font-weight="600">1,67</text>
+<path d="M650 84V158" stroke="#D0D7DE"/>
+<text class="d" x="0" y="194" font-size="14">Lecture : 242 pilotes sur 12 captures. Prédiction : 34 courses de 2022 et 2023, le gain sur la règle simple est faible.</text>
+</svg>

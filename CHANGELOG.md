@@ -1,5 +1,17 @@
 # Changelog
 
+## Non publié
+
+### Modifié
+
+- README plus court : schéma animé, graphique des résultats, sans emojis. Le détail est dans `docs/utilisation.md`.
+- Schémas d'architecture : textes plus grands, modèles indiqués comme composants de l'API.
+
+### Ajouté
+
+- Fiche du modèle et fiche des données.
+- Modèles d'issue et de pull request, mise à jour mensuelle des actions GitHub.
+
 ## 1.1.0 (2026-12-24)
 
 ### Modifié
