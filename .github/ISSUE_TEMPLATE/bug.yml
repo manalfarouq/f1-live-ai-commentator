@@ -1,0 +1,22 @@
+name: Problème
+description: "Quelque chose ne marche pas comme prévu"
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: "Que se passe-t-il, et qu'attendais-tu ?"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Comment le reproduire"
+      description: "Commandes, fichier ou requête. Retire les secrets et les données personnelles."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Version et environnement"
+      placeholder: "Version du projet, système, Docker ou non"
