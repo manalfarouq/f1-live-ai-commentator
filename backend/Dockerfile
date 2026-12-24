@@ -1,8 +1,8 @@
 FROM python:3.11-slim
 
-# libgomp1 : LightGBM ; les autres : OpenCV, EasyOCR et YOLO
+# libgomp1 : LightGBM
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgomp1 libgl1 libglib2.0-0 libxcb1 \
+    && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir uv==0.8.17
