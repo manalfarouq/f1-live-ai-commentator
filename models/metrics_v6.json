@@ -1,0 +1,47 @@
+{
+  "test": "2022 et après, 34 courses",
+  "entrainement": "1996 à 2019",
+  "features": [
+    "lap",
+    "total_laps",
+    "laps_remaining",
+    "race_progress_pct",
+    "current_position",
+    "grid_position",
+    "positions_gained",
+    "nb_pit_stops"
+  ],
+  "position": {
+    "reference_position_actuelle": {
+      "mae": 1.695,
+      "r2": 0.727,
+      "mae_par_tiers": {
+        "debut": 2.49,
+        "milieu": 1.83,
+        "fin": 0.83
+      }
+    },
+    "modele": {
+      "mae": 1.67,
+      "r2": 0.77,
+      "mae_par_tiers": {
+        "debut": 2.37,
+        "milieu": 1.75,
+        "fin": 0.93
+      }
+    },
+    "modele_sans_grille": {
+      "mae": 1.681,
+      "r2": 0.766,
+      "mae_par_tiers": {
+        "debut": 2.39,
+        "milieu": 1.79,
+        "fin": 0.91
+      }
+    }
+  },
+  "victoire_brier": {
+    "reference_leader_actuel": 0.0203,
+    "modele": 0.0203
+  }
+}
